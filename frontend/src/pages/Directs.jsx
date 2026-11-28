@@ -34,40 +34,92 @@ import { normalizeAttachment } from '../utils/attachments';
 import { getConversationCrypto, encryptMessage, decryptIncoming, initIdentity } from '../services/directCrypto';
 import { isEncryptedContent } from '../utils/e2ee';
 
+const getAppTimeZone = () => {
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (!tz || tz === 'UTC' || tz === 'Etc/UTC' || tz.startsWith('Etc/GMT')) {
+            return 'America/Sao_Paulo';
+        }
+        return tz;
+    } catch {
+        return 'America/Sao_Paulo';
+    }
+};
+
+const parseUtcTimeStr = (timeStr) => {
+    if (!timeStr || typeof timeStr !== 'string') return null;
+    const trimmed = timeStr.trim();
+    const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+    if (match12) {
+        let hours = parseInt(match12[1], 10);
+        const minutes = parseInt(match12[2], 10);
+        const seconds = match12[3] ? parseInt(match12[3], 10) : 0;
+        const meridiem = match12[4].toUpperCase();
+        if (meridiem === 'PM' && hours < 12) hours += 12;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
+        const now = new Date();
+        return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hours, minutes, seconds));
+    }
+    return null;
+};
+
 const formatMessageTime = (timeStr, createdAt) => {
     const candidate = createdAt || timeStr;
-    if (!candidate) return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    if (typeof candidate === 'string' && candidate.includes('T')) {
-        const d = new Date(candidate);
-        if (!isNaN(d.getTime())) {
-            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (candidate) {
+        let d = null;
+        if (candidate instanceof Date && !isNaN(candidate.getTime())) {
+            d = candidate;
+        } else if (typeof candidate === 'string' && (candidate.includes('T') || candidate.includes('-'))) {
+            const parsed = new Date(candidate.includes(' ') && !candidate.includes('T') ? candidate.replace(' ', 'T') + 'Z' : candidate);
+            if (!isNaN(parsed.getTime())) d = parsed;
+        } else if (typeof candidate === 'number') {
+            const parsed = new Date(candidate);
+            if (!isNaN(parsed.getTime())) d = parsed;
+        }
+        if (d) {
+            return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: getAppTimeZone() });
         }
     }
-    if (typeof timeStr === 'string' && timeStr.length <= 8 && timeStr.includes(':')) {
-        return timeStr;
+
+    const utcD = parseUtcTimeStr(timeStr);
+    if (utcD) {
+        return utcD.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: getAppTimeZone() });
     }
-    const d = new Date(candidate);
-    if (!isNaN(d.getTime())) {
-        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    if (typeof timeStr === 'string' && timeStr.trim()) {
+        const trimmed = timeStr.trim();
+        const match24 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+        if (match24) return `${match24[1].padStart(2, '0')}:${match24[2]}`;
+        if (trimmed === 'Agora') return 'Agora';
+        return trimmed;
     }
-    return timeStr || '';
+
+    return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: getAppTimeZone() });
 };
 
 const formatFullDateTime = (timeStr, createdAt) => {
     const candidate = createdAt || timeStr;
     if (!candidate) return '';
-    const d = new Date(candidate);
-    if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' às ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let d = null;
+    if (candidate instanceof Date && !isNaN(candidate.getTime())) {
+        d = candidate;
+    } else if (typeof candidate === 'string') {
+        const parsed = new Date(candidate.includes(' ') && !candidate.includes('T') ? candidate.replace(' ', 'T') + 'Z' : candidate);
+        if (!isNaN(parsed.getTime())) d = parsed;
+    }
+    if (d) {
+        const tz = getAppTimeZone();
+        return (
+            d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz }) +
+            ' às ' +
+            d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })
+        );
     }
     return timeStr || '';
 };
 
-// Cache local das mensagens: remove dados pesados (anexos/imagens grandes) e nunca estoura a cota do localStorage.
 const cacheMessages = (convId, list) => {
     try {
-        // Mensagens criptografadas nunca são gravadas em texto claro no navegador
         const slim = list.filter(m => !m.encrypted).map(m => {
             let out = m;
             if (out.attachment?.url) out = { ...out, attachment: { ...out.attachment, url: null } };
@@ -75,7 +127,7 @@ const cacheMessages = (convId, list) => {
             return out;
         });
         cacheMessages(convId, slim);
-    } catch { /* cota cheia: o histórico real vem do servidor */ }
+    } catch { }
 };
 
 const getMessageDateKey = (msg) => {
@@ -334,7 +386,9 @@ const Directs = () => {
 
                             return {
                                 ...msg,
+                                id: msg.id || msg.messageId,
                                 messageId: msg.messageId || msg.id,
+                                sender_id: msg.sender_id || msg.userId || msg.user_id || (isMe ? currentUserId : undefined),
                                 text: msg.text || msg.content || '',
                                 sender: senderName,
                                 sender_name: senderName,
@@ -342,6 +396,7 @@ const Directs = () => {
                                 user: msg.user,
                                 time: msg.time || (msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
                                 created_at: msg.created_at || msg.time,
+                                timestamp: msg.created_at || msg.time,
                                 isMe: Boolean(isMe)
                             };
                         };
@@ -431,11 +486,26 @@ const Directs = () => {
         setE2eeInfo({ active: false, safety: null });
         const peerId = peerIdOf(selectedConv);
         if (!selectedConv?.id || String(selectedConv.id).startsWith('privado-') || !peerId || !currentUserId) return undefined;
-        getConversationCrypto(currentUserId, peerId).then(entry => {
-            if (!cancelled) setE2eeInfo(entry ? { active: true, safety: entry.safety } : { active: false, safety: null });
+        const check = (refresh) => getConversationCrypto(currentUserId, peerId, { refresh }).then(entry => {
+            if (cancelled) return false;
+            setE2eeInfo(entry ? { active: true, safety: entry.safety } : { active: false, safety: null });
+            return Boolean(entry);
+        }).catch(() => {
+            if (!cancelled) setE2eeInfo({ active: false, safety: null });
+            return false;
         });
-        return () => { cancelled = true; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // Se o contato ainda não publicou a chave, tenta de novo (ele pode ter acabado de entrar)
+        let timer = null;
+        let attempts = 0;
+        check(false).then(ok => {
+            if (ok || cancelled) return;
+            timer = setInterval(async () => {
+                attempts += 1;
+                const done = await check(true);
+                if (done || cancelled || attempts >= 12) clearInterval(timer);
+            }, 8000);
+        });
+        return () => { cancelled = true; if (timer) clearInterval(timer); };
     }, [selectedConv?.id, selectedConv?.partnerId, currentUserId]);
 
     useEffect(() => {
@@ -478,7 +548,7 @@ const Directs = () => {
                     if (serverMessages.length > 0) {
                         const mapped = serverMessages.map(msg => mapServerMessage(msg, convName));
                         return decryptList(mapped, selectedConv).then(decrypted => {
-                            if (selectedConvRef.current?.id !== convId) return; // trocou de conversa no meio do caminho
+                            if (selectedConvRef.current?.id !== convId) return;
                             setMessages(decrypted);
                             cacheMessages(convId, decrypted);
                         });
@@ -507,19 +577,36 @@ const Directs = () => {
                         msg.userName === currentUserDisplayName ||
                         msg.sender_name === currentUserDisplayName;
 
-                    const alreadyExists = prev.some(m => {
-                        if (incomingId && (m.messageId === incomingId || m.id === incomingId)) {
+                    const existingIndex = prev.findIndex(m => {
+                        if (incomingId && (m.messageId === incomingId || m.id === incomingId || m.tempId === incomingId)) {
                             return true;
                         }
-                        if (isMe && m.isMe && m.text === incomingText) {
+                        if (msg.tempId && (m.tempId === msg.tempId || m.id === msg.tempId || m.messageId === msg.tempId)) {
+                            return true;
+                        }
+                        if (isMe && (m.isMe || m.tempId) && m.text === incomingText) {
                             const msgTime = new Date(m.created_at || m.timestamp || 0).getTime();
-                            if (!isNaN(msgTime) && !isNaN(incomingTime) && Math.abs(msgTime - incomingTime) < 5000) {
+                            if (!isNaN(msgTime) && !isNaN(incomingTime) && Math.abs(msgTime - incomingTime) < 10000) {
                                 return true;
                             }
                         }
                         return false;
                     });
-                    if (alreadyExists) return prev;
+
+                    if (existingIndex !== -1) {
+                        const existing = prev[existingIndex];
+                        const updated = [...prev];
+                        updated[existingIndex] = {
+                            ...existing,
+                            id: msg.id || incomingId || existing.id,
+                            messageId: msg.messageId || incomingId || existing.messageId,
+                            created_at: msg.created_at || existing.created_at,
+                            timestamp: msg.created_at || existing.timestamp,
+                            tempId: undefined
+                        };
+                        cacheMessages(convId, updated.slice(-100));
+                        return updated;
+                    }
 
                     const senderName = isMe
                         ? currentUserDisplayName
@@ -542,7 +629,9 @@ const Directs = () => {
 
                     const now = new Date();
                     const newMsg = {
-                        messageId: msg.messageId || msg.id || 'msg_' + Date.now(),
+                        id: msg.id || incomingId || ('msg_' + Date.now()),
+                        messageId: msg.messageId || msg.id || ('msg_' + Date.now()),
+                        sender_id: msg.sender_id || msg.userId || msg.user_id || (isMe ? currentUserId : undefined),
                         sender: senderName,
                         sender_name: senderName,
                         user: msg.user,
@@ -550,6 +639,7 @@ const Directs = () => {
                         text: msg.message || msg.content || msg.text || '',
                         time: msg.time || (msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
                         created_at: msg.created_at || msg.time || now.toISOString(),
+                        timestamp: msg.created_at || msg.time || now.toISOString(),
                         isMe: Boolean(isMe),
                         image: msg.image || msg.imageUrl || msg.image_url || null,
                         attachment: normalizeAttachment(msg),
@@ -767,17 +857,25 @@ const Directs = () => {
         const now = new Date();
         const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const isoTime = now.toISOString();
-        const newMsgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        const tempId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        const newMsgId = tempId;
 
         const imageToSend = imagePreview;
         const isServerConv = Boolean(selectedConv.id) && !String(selectedConv.id).startsWith('privado-');
         const peerId = peerIdOf(selectedConv);
-        // Criptografia ponta a ponta quando o contato já ativou a chave dele
-        const cryptoEntry = isServerConv && peerId ? await getConversationCrypto(currentUserId, peerId) : null;
+        let cryptoEntry = null;
+        try {
+            cryptoEntry = isServerConv && peerId ? await getConversationCrypto(currentUserId, peerId) : null;
+        } catch {
+            cryptoEntry = null;
+        }
 
         const newMsg = {
+            id: tempId,
+            tempId,
             messageId: newMsgId,
             sender: currentUserDisplayName,
+            sender_id: currentUserId,
             text: textToSend,
             time: timeStr,
             created_at: isoTime,
@@ -795,14 +893,13 @@ const Directs = () => {
             return updated;
         });
 
-        let wire; // o que realmente sai do navegador
+        let wire;
         if (cryptoEntry) {
             try {
                 const envelope = await encryptMessage(cryptoEntry, selectedConv.id, { text: textToSend, image: imageToSend, attachment: attachmentToSend });
-                // Só o envelope sai daqui: texto, imagem e anexo em claro não são enviados
                 wire = { content: envelope };
             } catch {
-                setMessages(prev => prev.filter(m => m.messageId !== newMsgId));
+                setMessages(prev => prev.filter(m => m.messageId !== newMsgId && m.tempId !== tempId));
                 alert('Não foi possível criptografar a mensagem. Ela não foi enviada.');
                 return;
             }
@@ -821,6 +918,7 @@ const Directs = () => {
             time: timeStr,
             created_at: isoTime,
             messageId: newMsgId,
+            tempId,
             ...wire
         });
 
@@ -830,6 +928,21 @@ const Directs = () => {
                 body: JSON.stringify(cryptoEntry
                     ? { content: wire.content }
                     : { content: textToSend, imageUrl: imageToSend, attachment: attachmentToSend || undefined })
+            }).then((savedMsg) => {
+                if (savedMsg && (savedMsg.id || savedMsg.messageId)) {
+                    // Em conversa cifrada o servidor devolve o envelope "e2ee:v1:..." no texto:
+                    // mantemos o conteúdo em claro local e só absorvemos os metadados (id, data...).
+                    let serverFields = savedMsg;
+                    if (cryptoEntry) {
+                        const { text: _t, content: _c, message: _m, image: _i, image_url: _iu, attachment: _a, ...meta } = savedMsg;
+                        serverFields = { ...meta, encrypted: true };
+                    }
+                    setMessages(prev => {
+                        const updated = prev.map(m => (m.tempId === tempId || m.messageId === tempId || m.id === tempId) ? { ...m, ...serverFields, tempId: undefined } : m);
+                        cacheMessages(selectedConv.id, updated.slice(-100));
+                        return updated;
+                    });
+                }
             }).catch(() => {});
         }
 
@@ -1313,7 +1426,7 @@ const Directs = () => {
                                 )}
 
                                 {displayedMessages.map((msg, index) => {
-                                    const msgKey = msg.messageId || msg.id || ('msg_' + index);
+                                    const msgKey = msg.id || msg.tempId || msg.messageId || `${msg.sender_id || 'self'}-${msg.created_at || msg.timestamp || index}-${index}`;
                                     const isGrande = bubbleFormat !== 'classico';
                                     const currentDateKey = getMessageDateKey(msg);
                                     const prevDateKey = index > 0 ? getMessageDateKey(displayedMessages[index - 1]) : null;

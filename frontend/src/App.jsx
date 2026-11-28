@@ -15,7 +15,6 @@ import NotFound from './pages/NotFound';
 import PrivateRoute from './components/PrivateRoute';
 import SkyBackground from './components/SkyBackground';
 
-// Páginas que ainda vamos implementar
 
 import Admin from './pages/Admin';
 import AdminLogin from './pages/AdminLogin';
@@ -25,6 +24,7 @@ import Settings from './pages/Settings';
 import ButtonsTest from './pages/ButtonsTest';
 import Favorites from './pages/Favorites';
 import Directs from './pages/Directs';
+import AuthCallback from './pages/AuthCallback';
 import { NotificationProvider } from './context/NotificationContext';
 import NotificationToastContainer from './components/NotificationToastContainer';
 
@@ -32,8 +32,21 @@ import NotificationToastContainer from './components/NotificationToastContainer'
 import { useEffect } from 'react';
 import { supabase, syncOAuthUserSession } from './services/supabase';
 import { socket } from './socket';
+import { initIdentity } from './services/directCrypto';
 
 function App() {
+  // Publica a chave pública E2EE assim que há sessão (login, cadastro ou reabertura do site),
+  // para que os outros usuários já enxerguem este usuário como "com criptografia" nos Directs.
+  useEffect(() => {
+    const publishKey = () => {
+      const id = localStorage.getItem('chat_uniqueUserId');
+      if (id && localStorage.getItem('chat_token')) initIdentity(id);
+    };
+    publishKey();
+    window.addEventListener('profileUpdated', publishKey);
+    return () => window.removeEventListener('profileUpdated', publishKey);
+  }, []);
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
@@ -57,13 +70,48 @@ function App() {
       }
 
       if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        const isMobile =
+          urlParams.get('source') === 'mobile' ||
+          localStorage.getItem('auth_source') === 'mobile';
+
         const hasToken = localStorage.getItem('chat_token');
+        let synced = null;
         if (!hasToken) {
           try {
-            await syncOAuthUserSession(session);
+            synced = await syncOAuthUserSession(session);
           } catch (err) {
             console.error('Falha ao sincronizar OAuth com o backend:', err);
           }
+        }
+
+        if (isMobile) {
+          localStorage.removeItem('auth_source');
+          const tokenToSend = synced?.token || localStorage.getItem('chat_token') || session.access_token;
+          const rawUser = synced?.user || session.user;
+          const realName =
+            rawUser?.user_metadata?.full_name ||
+            rawUser?.user_metadata?.name ||
+            rawUser?.displayName ||
+            rawUser?.name ||
+            (rawUser?.email ? rawUser.email.split('@')[0] : 'Usuário');
+
+          const usernameHandle =
+            rawUser?.user_metadata?.user_name ||
+            rawUser?.username ||
+            (rawUser?.email ? rawUser.email.split('@')[0] : 'usuario');
+
+          const userToSend = {
+            ...(rawUser || {}),
+            displayName: realName,
+            name: realName,
+            username: usernameHandle,
+            handle: usernameHandle
+          };
+
+          const deepLink = `skyripple://auth/callback?token=${encodeURIComponent(tokenToSend)}&user=${encodeURIComponent(JSON.stringify(userToSend))}${session.refresh_token ? `&refresh_token=${encodeURIComponent(session.refresh_token)}` : ''}`;
+          window.location.href = deepLink;
         }
       }
     });
@@ -84,6 +132,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/about" element={<About />} />
           <Route path="/rooms" element={<PrivateRoute><Rooms /></PrivateRoute>} />
           <Route path="/chat" element={<PrivateRoute><Chat /></PrivateRoute>} />

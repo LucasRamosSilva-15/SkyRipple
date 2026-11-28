@@ -14,11 +14,11 @@ O frontend do **SkyRipple** é composto por 18 telas e visões concebidas sob a 
 | :--- | :--- | :--- | :--- | :--- |
 | **Página Inicial** | `/` | `Home.jsx` | Pública | Landing page de apresentação, proposta de valor, CTA dinâmico e acesso rápido. |
 | **Login** | `/login` | `Login.jsx` | Pública | Autenticação com e-mail/senha ou Google OAuth (Supabase), emissão de JWT nativo e feedback tátil. |
-| **Cadastro** | `/register` | `Register.jsx` | Pública | Registro de contas com credenciais locais (medidor dinâmico de força) ou Google OAuth, e termos legais. |
-| **Recuperação de Senha** | `/forgot-password` | `ForgotPassword.jsx` | Pública | Recuperação de credenciais com envio de link de redefinição via Supabase Auth. |
+| **Cadastro** | `/register` | `Register.jsx` | Pública | Registro em duas etapas com código numérico OTP (6 dígitos), medidor dinâmico de força e termos legais. |
+| **Recuperação de Senha** | `/forgot-password` | `ForgotPassword.jsx` | Pública | Recuperação de credenciais com envio de código numérico OTP de 8 dígitos e redefinição de senha. |
 | **Lobby de Salas** | `/rooms` | `Rooms.jsx` | `PrivateRoute` | Catálogo de salas temáticas, métricas em tempo real (`StatCard`), filtros e criação de sala. |
-| **Sala de Chat** | `/chat` | `Chat.jsx` | `PrivateRoute` | Mensageria instantânea com Socket.io, criptografia AES-256 e moderação hierárquica. |
-| **Mensagens Diretas** | `/directs` | `Directs.jsx` | `PrivateRoute` | Bate-papo 1x1 confidencial em tempo real, lista de conversas e busca de contatos. |
+| **Sala de Chat** | `/chat` | `Chat.jsx` | `PrivateRoute` | Mensageria instantânea com Socket.io, histórico paginado por cursor, áudio, anexos e moderação. |
+| **Mensagens Diretas** | `/directs` | `Directs.jsx` | `PrivateRoute` | Bate-papo 1x1 confidencial com Criptografia Ponta a Ponta (E2EE), troca de chaves e histórico paginado. |
 | **Chat Direto (Alias)** | `/direct` | `Directs.jsx` | `PrivateRoute` | Rota alternativa de acesso rápido ao painel de mensagens diretas. |
 | **Favoritos** | `/favorites` | `Favorites.jsx` | `PrivateRoute` | Central de curadoria e acesso instantâneo a salas e conversas favoritas do usuário. |
 | **Personalização** | `/custom` | `Custom.jsx` | `PrivateRoute` | Customização de avatar, bio e perfil com pré-visualização tátil em tempo real. |
@@ -30,6 +30,26 @@ O frontend do **SkyRipple** é composto por 18 telas e visões concebidas sob a 
 | **Painel de Moderação** | `/admin` | `Admin.jsx` | `AdminRoute` | Console de governança global: triagem de denúncias, métricas `/stats`, banimentos e salas. |
 | **Bancada de Testes** | `/buttons` | `ButtonsTest.jsx` | Pública | Vitrine viva de componentes SDS, botões táteis, controles e simulador de chat. |
 | **Não Encontrado (404)** | `*` | `NotFound.jsx` | Pública | Página de resgate com bússola 3D espelhada e botões de retorno inteligente. |
+
+---
+
+## 📱 Catálogo de Telas (Mobile Android)
+
+O aplicativo móvel nativo (`mobile/`) dispõe de 11 visões otimizadas para toque, barra de status integrada e navegação inferior (`BottomNavigation`):
+
+| Tela | Rota | Componente | Descrição & Experiência Mobile |
+| :--- | :--- | :--- | :--- |
+| **Login** | `/login` | `Login.jsx` | Autenticação por e-mail/senha e login social com Google via Deep Linking. |
+| **Cadastro** | `/register` | `Register.jsx` | Cadastro com validação de código OTP e passos otimizados para telas menores. |
+| **Recuperação de Senha** | `/forgot-password` | `ForgotPassword.jsx` | Validação de código numérico de 8 dígitos e definição de nova senha. |
+| **Lobby de Salas** | `/rooms` | `Rooms.jsx` | Exploração tátil de salas temáticas com contadores de presença em tempo real. |
+| **Sala de Chat** | `/chat/:id` | `Chat.jsx` | Chat em tempo real com envio de anexos, gravação de áudio e header translúcido. |
+| **Mensagens Diretas** | `/directs` | `Directs.jsx` | Lista de conversas privadas 1x1 com proteção E2EE e busca de contatos. |
+| **Conversa Direta** | `/direct/:id` | `Directs.jsx` | Bate-papo 1x1 cifrado, identificação precisa do remetente (`isMe`) e horário local. |
+| **Favoritos** | `/favorites` | `Favorites.jsx` | Acesso rápido às salas e conversas favoritas do usuário. |
+| **Perfil** | `/profile` | `Profile.jsx` | Gerenciamento de foto de perfil, avatar dinâmico e biografia. |
+| **Configurações** | `/settings` | `Settings.jsx` | Preferências de exibição e alternância instantânea entre Modo Claro e Escuro. |
+| **Feedback & Suporte** | `/feedback`, `/support` | `Feedback.jsx`, `Suporte.jsx` | FAQ interativo e canal direto de relatos com suporte a rolagem fluida. |
 
 ---
 
