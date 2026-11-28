@@ -52,11 +52,15 @@ class _StubRealtimeClient implements RealtimeClient {
 class _StubChatClient implements ChatApiClient {
   _StubChatClient({
     this.directs = const [],
+    this.rooms = const [],
+    this.roomMembers = const [],
     this.publicKeys = const {},
     this.pagesByBefore = const {},
   });
 
   final List<ChatConversation> directs;
+  final List<ChatConversation> rooms;
+  final List<RoomMember> roomMembers;
   final Map<String, Map<String, dynamic>?> publicKeys;
   final Map<String?, MessageHistoryPage> pagesByBefore;
 
@@ -72,7 +76,31 @@ class _StubChatClient implements ChatApiClient {
     required String apiUrl,
     required String token,
   }) async =>
-      const [];
+      rooms;
+
+  @override
+  Future<List<RoomMember>> listRoomMembers({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+  }) async =>
+      roomMembers;
+
+  @override
+  Future<MessageHistoryPage> listRoomMessagesPage({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String currentUserId,
+    String? before,
+    int limit = 50,
+  }) async =>
+      pagesByBefore[before] ??
+      const MessageHistoryPage(
+        messages: [],
+        hasMore: false,
+        nextCursor: null,
+      );
 
   @override
   Future<List<FavoriteItem>> listFavorites({
@@ -445,6 +473,98 @@ void main() {
       expect(controller.directs[1].isE2ee, isTrue);
       expect(controller.directs[2].isE2ee, isFalse);
       expect(controller.directs[3].isE2ee, isFalse);
+
+      controller.dispose();
+      notifications.dispose();
+    },
+  );
+
+  test(
+    'roomMembers reconciles online presence and enriches missing avatarUrls',
+    () async {
+      final chatClient = _StubChatClient(
+        rooms: const [
+          ChatConversation(
+            id: 'r1',
+            title: '# Sobre Casa',
+            preview: '',
+            timestamp: '',
+            isRoom: true,
+          ),
+        ],
+        roomMembers: const [
+          RoomMember(
+            id: 'u1',
+            name: 'Lucas Ramos Silva',
+            presence: UserPresence.offline,
+            role: 'Dono',
+          ),
+          RoomMember(
+            id: 'u2',
+            name: 'Gustavo Lobão',
+            presence: UserPresence.offline,
+          ),
+          RoomMember(
+            id: 'u3',
+            name: 'Offline User',
+            presence: UserPresence.offline,
+          ),
+        ],
+        pagesByBefore: {
+          null: MessageHistoryPage(
+            messages: [
+              ChatMessage(
+                id: 'm1',
+                senderId: 'u2',
+                senderName: 'Gustavo Lobão',
+                senderAvatarUrl: 'https://cdn.example.com/gustavo.png',
+                text: 'Oi pessoal',
+                timestamp: '10:00',
+                isSent: false,
+              ),
+            ],
+            hasMore: false,
+          ),
+        },
+      );
+      final notifications = NotificationsController(
+        chatClient: chatClient,
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+      final controller = ChatShellController(
+        chatClient: chatClient,
+        realtimeClient: _StubRealtimeClient(),
+        e2eeService: E2eeService(keyStore: MemoryE2eeKeyStore()),
+        notificationsController: notifications,
+        user: const SkyRippleUser(
+          id: 'u1',
+          name: 'Lucas Ramos Silva',
+          email: 'lucas@example.com',
+          avatarUrl: 'https://cdn.example.com/lucas.png',
+        ),
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+
+      controller.handleOnlineUsers(['u2']);
+      await controller.loadInitialData();
+
+      expect(controller.roomMembers.length, 3);
+      expect(controller.roomMembers[0].presence, UserPresence.online);
+      expect(
+        controller.roomMembers[0].avatarUrl,
+        'https://cdn.example.com/lucas.png',
+      );
+      expect(controller.roomMembers[1].presence, UserPresence.online);
+      expect(
+        controller.roomMembers[1].avatarUrl,
+        'https://cdn.example.com/gustavo.png',
+      );
+      expect(controller.roomMembers[2].presence, UserPresence.offline);
+
+      controller.handleRoomPresenceUpdated('r1', ['u3'], 1);
+      expect(controller.roomMembers[2].presence, UserPresence.online);
 
       controller.dispose();
       notifications.dispose();

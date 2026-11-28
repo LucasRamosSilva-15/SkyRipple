@@ -52,6 +52,7 @@ class ChatShellController extends ChangeNotifier {
   List<ChatMessage> _messages = [];
   List<RoomMember> _roomMembers = [];
   Set<String> _onlineUserIds = {};
+  Set<String> _roomOnlineUserIds = {};
   ConversationCrypto? _activeCrypto;
 
   bool _disposed = false;
@@ -355,6 +356,7 @@ class ChatShellController extends ChangeNotifier {
     _nextCursor = null;
     _messages = [];
     _roomMembers = [];
+    _roomOnlineUserIds = {};
     _activeCrypto = null;
     _safeNotify();
 
@@ -377,7 +379,7 @@ class ChatShellController extends ChangeNotifier {
         _messages = page.messages;
         _hasMoreMessages = page.hasMore;
         _nextCursor = page.nextCursor;
-        _roomMembers = results[1] as List<RoomMember>;
+        _roomMembers = _reconcileRoomMembers(results[1] as List<RoomMember>);
         _loadingMessages = false;
         _safeNotify();
       } else {
@@ -981,6 +983,45 @@ class ChatShellController extends ChangeNotifier {
     return UserPresence.offline;
   }
 
+  List<RoomMember> _reconcileRoomMembers(List<RoomMember> members) {
+    final selfId = user.id.trim();
+    final avatarByUserId = <String, String>{};
+    if (selfId.isNotEmpty &&
+        user.avatarUrl != null &&
+        user.avatarUrl!.trim().isNotEmpty) {
+      avatarByUserId[selfId] = user.avatarUrl!.trim();
+    }
+    for (final d in _directs) {
+      final pid = (d.partnerId ?? '').trim();
+      final avatar = d.avatarUrl?.trim();
+      if (pid.isNotEmpty && avatar != null && avatar.isNotEmpty) {
+        avatarByUserId.putIfAbsent(pid, () => avatar);
+      }
+    }
+    for (final msg in _messages) {
+      final sid = msg.senderId.trim();
+      final avatar = msg.senderAvatarUrl?.trim();
+      if (sid.isNotEmpty && avatar != null && avatar.isNotEmpty) {
+        avatarByUserId.putIfAbsent(sid, () => avatar);
+      }
+    }
+    return members.map((m) {
+      final mid = m.id.trim();
+      final isOnline = (mid.isNotEmpty && mid == selfId) ||
+          _onlineUserIds.contains(mid) ||
+          _roomOnlineUserIds.contains(mid);
+      final currentAvatar = m.avatarUrl?.trim();
+      final resolvedAvatar =
+          (currentAvatar != null && currentAvatar.isNotEmpty)
+              ? currentAvatar
+              : avatarByUserId[mid];
+      return m.copyWith(
+        presence: isOnline ? UserPresence.online : UserPresence.offline,
+        avatarUrl: resolvedAvatar,
+      );
+    }).toList();
+  }
+
   void handleOnlineUsers(List<String> ids) {
     if (_disposed) return;
     final selfId = user.id.trim();
@@ -997,6 +1038,9 @@ class ChatShellController extends ChangeNotifier {
         subtitle: isOnline ? 'Online agora' : 'Offline',
       );
     }).toList();
+    if (_roomMembers.isNotEmpty) {
+      _roomMembers = _reconcileRoomMembers(_roomMembers);
+    }
     _safeNotify();
   }
 
@@ -1127,13 +1171,11 @@ class ChatShellController extends ChangeNotifier {
     if (_disposed) return;
     final active = activeConversation;
     if (active == null || !active.isRoom || active.id != roomId) return;
-    final onlineSet = onlineIds.toSet();
-    _roomMembers = _roomMembers.map((m) {
-      final isOnline = onlineSet.contains(m.id);
-      return m.copyWith(
-        presence: isOnline ? UserPresence.online : UserPresence.offline,
-      );
-    }).toList();
+    _roomOnlineUserIds = onlineIds
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    _roomMembers = _reconcileRoomMembers(_roomMembers);
     _safeNotify();
   }
 
@@ -1146,6 +1188,7 @@ class ChatShellController extends ChangeNotifier {
       _onlineUserIds.add(cleanUid);
     } else {
       _onlineUserIds.remove(cleanUid);
+      _roomOnlineUserIds.remove(cleanUid);
     }
     _directs = _directs.map((d) {
       if ((d.partnerId ?? '').trim() == cleanUid) {
@@ -1156,6 +1199,9 @@ class ChatShellController extends ChangeNotifier {
       }
       return d;
     }).toList();
+    if (_roomMembers.isNotEmpty) {
+      _roomMembers = _reconcileRoomMembers(_roomMembers);
+    }
     _safeNotify();
     if (isOnline) {
       refreshPeerE2ee(cleanUid);

@@ -47,4 +47,34 @@ void main() {
       expect(direct.unread, 1);
     },
   );
+
+  test(
+    'RoomMember.fromJson extracts avatarUrl from nested user, User, and member',
+    () {
+      final fromUser = RoomMember.fromJson({
+        'role': 'owner',
+        'user': {
+          'id': 'u-1',
+          'displayName': 'Gustavo Lobão',
+          'profilePhoto': 'https://cdn.example.com/gustavo.png',
+        },
+      });
+      final fromMember = RoomMember.fromJson({
+        'role': 'moderator',
+        'member': {
+          'id': 'u-2',
+          'name': 'Lucas Ramos Silva',
+          'avatar_url': 'https://cdn.example.com/lucas.png',
+        },
+      });
+
+      expect(fromUser.id, 'u-1');
+      expect(fromUser.role, 'Dono');
+      expect(fromUser.avatarUrl, 'https://cdn.example.com/gustavo.png');
+
+      expect(fromMember.id, 'u-2');
+      expect(fromMember.role, 'Mod');
+      expect(fromMember.avatarUrl, 'https://cdn.example.com/lucas.png');
+    },
+  );
 }

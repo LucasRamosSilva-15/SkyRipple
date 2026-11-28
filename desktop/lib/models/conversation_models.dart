@@ -144,12 +144,13 @@ class RoomMember {
 
   RoomMember copyWith({
     UserPresence? presence,
+    String? avatarUrl,
   }) {
     return RoomMember(
       id: id,
       name: name,
       presence: presence ?? this.presence,
-      avatarUrl: avatarUrl,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       role: role,
     );
   }
@@ -159,7 +160,12 @@ class RoomMember {
         ? json['user'] as Map<String, dynamic>
         : (json['User'] is Map<String, dynamic>
             ? json['User'] as Map<String, dynamic>
-            : json);
+            : (json['member'] is Map<String, dynamic>
+                ? json['member'] as Map<String, dynamic>
+                : json));
+    final memberObj = json['member'] is Map<String, dynamic>
+        ? json['member'] as Map<String, dynamic>
+        : null;
     final rawRole = (json['role'] ?? '').toString();
     String? mappedRole;
     if (rawRole == 'owner') {
@@ -178,7 +184,7 @@ class RoomMember {
         emailLocalPart(userObj['email'] ?? json['email']),
       ], 'Membro'),
       presence: isOnline ? UserPresence.online : UserPresence.offline,
-      avatarUrl: extractAvatarUrl(json, [userObj]),
+      avatarUrl: extractAvatarUrl(json, [userObj, memberObj]),
       role: mappedRole,
     );
   }

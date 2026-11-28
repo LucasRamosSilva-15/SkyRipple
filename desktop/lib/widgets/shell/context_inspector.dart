@@ -152,9 +152,19 @@ class ContextInspector extends StatelessWidget {
   }
 
   Widget _buildRoomMembersInspector(SkyRippleTheme theme) {
-    final owners = roomMembers.where((m) => m.role == 'Dono').toList();
-    final mods = roomMembers.where((m) => m.role == 'Mod').toList();
-    final others = roomMembers.where((m) => m.role == null).toList();
+    int sortByOnline(RoomMember a, RoomMember b) {
+      final aOn = a.presence == UserPresence.online ? 0 : 1;
+      final bOn = b.presence == UserPresence.online ? 0 : 1;
+      if (aOn != bOn) return aOn.compareTo(bOn);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    }
+
+    final owners = roomMembers.where((m) => m.role == 'Dono').toList()
+      ..sort(sortByOnline);
+    final mods = roomMembers.where((m) => m.role == 'Mod').toList()
+      ..sort(sortByOnline);
+    final others = roomMembers.where((m) => m.role == null).toList()
+      ..sort(sortByOnline);
     final onlineCount =
         roomMembers.where((m) => m.presence == UserPresence.online).length;
 
