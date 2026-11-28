@@ -31,6 +31,36 @@ String? _emailLocalPart(dynamic email) {
   return at > 0 ? text.substring(0, at) : text;
 }
 
+String? _extractAvatarUrl(
+  Map<String, dynamic> json, [
+  List<Map<String, dynamic>?> nested = const [],
+]) {
+  final candidates = <dynamic>[
+    json['profilePhoto'],
+    json['profile_photo'],
+    json['avatarUrl'],
+    json['avatar_url'],
+    json['avatar'],
+    json['image_url'],
+    json['imageUrl'],
+    json['picture'],
+  ];
+  for (final obj in nested) {
+    if (obj == null) continue;
+    candidates.addAll([
+      obj['profilePhoto'],
+      obj['profile_photo'],
+      obj['avatarUrl'],
+      obj['avatar_url'],
+      obj['avatar'],
+      obj['image_url'],
+      obj['imageUrl'],
+      obj['picture'],
+    ]);
+  }
+  return _firstNonEmptyOrNull(candidates);
+}
+
 class ChatConversation {
   const ChatConversation({
     required this.id,
@@ -89,9 +119,11 @@ class ChatConversation {
     final isOnline = json['online'] == true;
     final partnerObj = json['partner'] is Map<String, dynamic>
         ? json['partner'] as Map<String, dynamic>
-        : (json['user'] is Map<String, dynamic>
-            ? json['user'] as Map<String, dynamic>
-            : null);
+        : (json['otherUser'] is Map<String, dynamic>
+            ? json['otherUser'] as Map<String, dynamic>
+            : (json['user'] is Map<String, dynamic>
+                ? json['user'] as Map<String, dynamic>
+                : null));
     final name = _firstNonEmpty([
       json['name'],
       json['displayName'],
@@ -100,13 +132,7 @@ class ChatConversation {
       json['username'],
       _emailLocalPart(json['email'] ?? partnerObj?['email']),
     ], 'Usuário');
-    final avatar = _firstNonEmptyOrNull([
-      json['avatar'],
-      json['avatarUrl'],
-      json['profilePhoto'],
-      partnerObj?['profilePhoto'],
-      partnerObj?['avatar'],
-    ]);
+    final avatar = _extractAvatarUrl(json, [partnerObj]);
     final lastMsgAt = _parseMessageDate(
       json['lastMessageAt'] ??
           json['last_message_at'] ??
@@ -155,6 +181,7 @@ class ChatConversation {
       preview: desc,
       timestamp: members > 0 ? '$members membros' : '',
       isRoom: true,
+      avatarUrl: _extractAvatarUrl(json),
       subtitle: members > 0 ? '$members membros • $desc' : desc,
       membersCount: members,
     );
@@ -368,13 +395,14 @@ class ChatMessage {
             userObj?['username'],
             _emailLocalPart(userObj?['email'] ?? json['email']),
           ], 'Usuário');
-    final senderAvatarUrl = _firstNonEmptyOrNull([
-      json['avatar'],
-      json['avatarUrl'],
-      json['profilePhoto'],
-      userObj?['profilePhoto'],
-      userObj?['avatar'],
-      userObj?['avatar_url'],
+    final senderAvatarUrl = _extractAvatarUrl(json, [
+      userObj,
+      json['sender'] is Map<String, dynamic>
+          ? json['sender'] as Map<String, dynamic>
+          : null,
+      json['otherUser'] is Map<String, dynamic>
+          ? json['otherUser'] as Map<String, dynamic>
+          : null,
     ]);
     final attachment = json['attachment'];
     final hasAttachment = attachment is Map<String, dynamic>;
@@ -485,12 +513,7 @@ class RoomMember {
         _emailLocalPart(userObj['email'] ?? json['email']),
       ], 'Membro'),
       presence: isOnline ? UserPresence.online : UserPresence.offline,
-      avatarUrl: _firstNonEmptyOrNull([
-        userObj['profilePhoto'],
-        userObj['avatar'],
-        json['avatar'],
-        json['profilePhoto'],
-      ]),
+      avatarUrl: _extractAvatarUrl(json, [userObj]),
       role: mappedRole,
     );
   }
@@ -521,11 +544,7 @@ class DirectoryUser {
       ], 'Usuário'),
       email: (json['email'] ?? '').toString(),
       online: json['online'] == true || json['isOnline'] == true,
-      avatarUrl: _firstNonEmptyOrNull([
-        json['avatar'],
-        json['profilePhoto'],
-        json['avatar_url'],
-      ]),
+      avatarUrl: _extractAvatarUrl(json),
     );
   }
 }

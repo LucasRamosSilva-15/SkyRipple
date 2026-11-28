@@ -15,12 +15,35 @@ class SkyRippleUser {
   final String? avatarUrl;
 
   factory SkyRippleUser.fromJson(Map<String, dynamic> json) {
+    final metadata = json['user_metadata'] is Map<String, dynamic>
+        ? json['user_metadata'] as Map<String, dynamic>
+        : null;
+    String? resolvedAvatar;
+    for (final candidate in [
+      json['profilePhoto'],
+      json['profile_photo'],
+      json['avatarUrl'],
+      json['avatar_url'],
+      json['avatar'],
+      json['picture'],
+      json['image_url'],
+      json['imageUrl'],
+      metadata?['avatar_url'],
+      metadata?['picture'],
+    ]) {
+      if (candidate == null) continue;
+      final text = candidate.toString().trim();
+      if (text.isNotEmpty && text != 'null') {
+        resolvedAvatar = text;
+        break;
+      }
+    }
     return SkyRippleUser(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       name: (json['displayName'] ?? json['name'] ?? json['nome'] ?? 'Usuário')
           .toString(),
       email: (json['email'] ?? '').toString(),
-      avatarUrl: (json['profilePhoto'] ?? json['avatar_url'])?.toString(),
+      avatarUrl: resolvedAvatar,
     );
   }
 

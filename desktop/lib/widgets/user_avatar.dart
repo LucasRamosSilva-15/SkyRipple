@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import '../models/user_session.dart';
 import '../theme/skyripple_theme.dart';
 
 enum UserPresence {
@@ -13,6 +16,7 @@ class UserAvatar extends StatelessWidget {
     super.key,
     required this.label,
     this.avatarUrl,
+    this.baseUrl,
     this.size = 40,
     this.presence,
     this.isRoom = false,
@@ -22,11 +26,38 @@ class UserAvatar extends StatelessWidget {
 
   final String label;
   final String? avatarUrl;
+  final String? baseUrl;
   final double size;
   final UserPresence? presence;
   final bool isRoom;
   final Color? ringColor;
   final VoidCallback? onTap;
+
+  static Uint8List? _decodeDataUrl(String raw) {
+    if (!raw.startsWith('data:image/')) return null;
+    final comma = raw.indexOf(',');
+    if (comma < 0 || comma >= raw.length - 1) return null;
+    try {
+      final payload = raw.substring(comma + 1).replaceAll(RegExp(r'\s+'), '');
+      return base64Decode(payload);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _resolveNetworkUrl(String raw) {
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return raw;
+    }
+    if (raw.startsWith('/')) {
+      final origin = (baseUrl ?? DesktopPreferences.defaultApiUrl)
+          .trim()
+          .replaceFirst(RegExp(r'/api/?$'), '')
+          .replaceFirst(RegExp(r'/$'), '');
+      return '$origin$raw';
+    }
+    return null;
+  }
 
   Color _presenceColor(SkyRippleTheme theme) {
     switch (presence) {
@@ -50,10 +81,12 @@ class UserAvatar extends StatelessWidget {
     final displayChar =
         isRoom ? '#' : (label.isNotEmpty ? label.trim()[0].toUpperCase() : '?');
 
-    final hasPhoto = !isRoom &&
-        avatarUrl != null &&
-        avatarUrl!.trim().isNotEmpty &&
-        (avatarUrl!.startsWith('http://') || avatarUrl!.startsWith('https://'));
+    final trimmedUrl = avatarUrl?.trim() ?? '';
+    final dataBytes = trimmedUrl.isNotEmpty ? _decodeDataUrl(trimmedUrl) : null;
+    final networkUrl = (trimmedUrl.isNotEmpty && dataBytes == null)
+        ? _resolveNetworkUrl(trimmedUrl)
+        : null;
+    final hasPhoto = dataBytes != null || networkUrl != null;
 
     final fallbackContent = Stack(
       children: [
@@ -126,13 +159,21 @@ class UserAvatar extends StatelessWidget {
             ),
             child: hasPhoto
                 ? ClipOval(
-                    child: Image.network(
-                      avatarUrl!.trim(),
-                      width: size,
-                      height: size,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => fallbackContent,
-                    ),
+                    child: dataBytes != null
+                        ? Image.memory(
+                            dataBytes,
+                            width: size,
+                            height: size,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => fallbackContent,
+                          )
+                        : Image.network(
+                            networkUrl!,
+                            width: size,
+                            height: size,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => fallbackContent,
+                          ),
                   )
                 : fallbackContent,
           ),
