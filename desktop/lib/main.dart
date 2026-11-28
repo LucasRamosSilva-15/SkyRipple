@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'models/user_session.dart';
+
+import 'controllers/session_controller.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_shell_screen.dart';
 import 'services/auth_service.dart';
@@ -32,166 +33,93 @@ class SkyRippleApp extends StatefulWidget {
 }
 
 class _SkyRippleAppState extends State<SkyRippleApp> {
-  late final AuthApiClient _authClient;
   late final ChatApiClient _chatClient;
   late final RealtimeClient _realtimeClient;
-  late final SessionStorage _storage;
-  DesktopPreferences _preferences = const DesktopPreferences();
-  SkyRippleUser? _user;
-  String _token = '';
-  bool _restoring = true;
+  late final SessionController _sessionController;
 
   @override
   void initState() {
     super.initState();
-    _authClient = widget.authClient ?? HttpAuthApiClient();
     _chatClient = widget.chatClient ?? HttpChatApiClient();
     _realtimeClient = widget.realtimeClient ?? SocketIoRealtimeClient();
-    _storage = widget.sessionStorage ?? FileSessionStorage();
-    _restoreSession();
+    _sessionController = SessionController(
+      authClient: widget.authClient ?? HttpAuthApiClient(),
+      realtimeClient: _realtimeClient,
+      storage: widget.sessionStorage ?? FileSessionStorage(),
+    );
+    _sessionController.restoreSession();
   }
 
-  Future<void> _restoreSession() async {
-    final stored = await _storage.load();
-    var validUser = stored.user;
-    var validToken = stored.token ?? '';
-    if (validToken.isNotEmpty) {
-      try {
-        validUser = await _authClient.fetchMe(
-          apiUrl: stored.preferences.apiUrl,
-          token: validToken,
-        );
-        await _storage.saveSession(token: validToken, user: validUser);
-      } on AuthApiException catch (err) {
-        if (err.statusCode == 401 || err.statusCode == 403) {
-          validUser = null;
-          validToken = '';
-          await _storage.clearAuth();
-        }
-      }
-    } else {
-      validUser = null;
-    }
-
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _preferences = stored.preferences;
-      _user = validUser;
-      _token = validToken;
-      _restoring = false;
-    });
-  }
-
-  Future<void> _updatePreferences(DesktopPreferences next) async {
-    setState(() => _preferences = next);
-    await _storage.savePreferences(next);
-  }
-
-  Future<void> _handleProfileSaved({
-    required String name,
-    required String bio,
-    String? avatarUrl,
-  }) async {
-    final current = _user;
-    if (current != null) {
-      final cleanedAvatar =
-          (avatarUrl != null && avatarUrl.trim().isNotEmpty)
-              ? avatarUrl.trim()
-              : current.avatarUrl;
-      final updatedUser = current.copyWith(
-        name: name,
-        avatarUrl: cleanedAvatar,
-      );
-      setState(() => _user = updatedUser);
-      if (_token.isNotEmpty) {
-        await _storage.saveSession(token: _token, user: updatedUser);
-      }
-    }
-    await _updatePreferences(_preferences.copyWith(bio: bio));
-  }
-
-  Future<void> _handleAuthenticated(AuthResult result, bool keepSession) async {
-    if (keepSession) {
-      await _storage.saveSession(token: result.token, user: result.user);
-    } else {
-      await _storage.clearAuth();
-    }
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _user = result.user;
-      _token = result.token;
-    });
-  }
-
-  Future<void> _handleSignOut() async {
-    _realtimeClient.dispose();
-    await _storage.clearAuth();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _user = null;
-      _token = '';
-    });
+  @override
+  void dispose() {
+    _sessionController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeData = SkyRippleTheme.buildThemeData(
-      isDark: _preferences.isDark,
-      accent: _preferences.accent,
-    );
-    final theme = themeData.extension<SkyRippleTheme>()!;
+    return ListenableBuilder(
+      listenable: _sessionController,
+      builder: (_, _) {
+        final prefs = _sessionController.preferences;
+        final themeData = SkyRippleTheme.buildThemeData(
+          isDark: prefs.isDark,
+          accent: prefs.accent,
+        );
+        final theme = themeData.extension<SkyRippleTheme>()!;
+        final user = _sessionController.user;
 
-    return MaterialApp(
-      title: 'SkyRipple Desktop',
-      debugShowCheckedModeBanner: false,
-      theme: themeData,
-      home: _restoring
-          ? Scaffold(
-              backgroundColor: theme.stageBackground,
-              body: Center(
-                child: CircularProgressIndicator(color: theme.palette.main),
-              ),
-            )
-          : (_user != null
-              ? MainShellScreen(
-                  user: _user!,
-                  token: _token,
-                  apiUrl: _preferences.apiUrl,
-                  chatClient: _chatClient,
-                  realtimeClient: _realtimeClient,
-                  isDark: _preferences.isDark,
-                  accent: _preferences.accent,
-                  initialPresence: _preferences.presence,
-                  initialBio: _preferences.bio,
-                  onThemeChanged: (value) => _updatePreferences(
-                    _preferences.copyWith(isDark: value),
+        return MaterialApp(
+          title: 'SkyRipple Desktop',
+          debugShowCheckedModeBanner: false,
+          theme: themeData,
+          home: _sessionController.restoring
+              ? Scaffold(
+                  backgroundColor: theme.stageBackground,
+                  body: Center(
+                    child: CircularProgressIndicator(color: theme.palette.main),
                   ),
-                  onAccentChanged: (value) => _updatePreferences(
-                    _preferences.copyWith(accent: value),
-                  ),
-                  onPresenceChanged: (UserPresence value) => _updatePreferences(
-                    _preferences.copyWith(presence: value),
-                  ),
-                  onProfileSaved: _handleProfileSaved,
-                  onSignOut: _handleSignOut,
                 )
-              : AuthScreen(
-                  authClient: _authClient,
-                  apiUrl: _preferences.apiUrl,
-                  onApiUrlChanged: (url) => _updatePreferences(
-                    _preferences.copyWith(apiUrl: url),
-                  ),
-                  onAuthenticated: _handleAuthenticated,
-                  onToggleTheme: () => _updatePreferences(
-                    _preferences.copyWith(isDark: !_preferences.isDark),
-                  ),
-                )),
+              : (user != null
+                  ? MainShellScreen(
+                      user: user,
+                      token: _sessionController.token,
+                      apiUrl: prefs.apiUrl,
+                      chatClient: _chatClient,
+                      realtimeClient: _realtimeClient,
+                      isDark: prefs.isDark,
+                      accent: prefs.accent,
+                      initialPresence: prefs.presence,
+                      initialBio: prefs.bio,
+                      onThemeChanged: (value) =>
+                          _sessionController.updatePreferences(
+                        prefs.copyWith(isDark: value),
+                      ),
+                      onAccentChanged: (value) =>
+                          _sessionController.updatePreferences(
+                        prefs.copyWith(accent: value),
+                      ),
+                      onPresenceChanged: (UserPresence value) =>
+                          _sessionController.updatePreferences(
+                        prefs.copyWith(presence: value),
+                      ),
+                      onProfileSaved: _sessionController.handleProfileSaved,
+                      onSignOut: _sessionController.signOut,
+                    )
+                  : AuthScreen(
+                      authClient: _sessionController.authClient,
+                      apiUrl: prefs.apiUrl,
+                      onApiUrlChanged: (url) =>
+                          _sessionController.updatePreferences(
+                        prefs.copyWith(apiUrl: url),
+                      ),
+                      onAuthenticated: _sessionController.handleAuthenticated,
+                      onToggleTheme: () => _sessionController.updatePreferences(
+                        prefs.copyWith(isDark: !prefs.isDark),
+                      ),
+                    )),
+        );
+      },
     );
   }
 }
