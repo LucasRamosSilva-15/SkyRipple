@@ -1256,6 +1256,161 @@ class _MainShellScreenState extends State<MainShellScreen> {
         msg.kind == ChatBubbleKind.text;
   }
 
+  bool get _isCurrentUserRoomOwner =>
+      _roomMembers.any((m) => m.id == widget.user.id && m.role == 'Dono');
+
+  bool get _isCurrentUserRoomMod =>
+      _roomMembers.any((m) => m.id == widget.user.id && m.role == 'Mod');
+
+  Future<void> _openManageRoomDialog(ChatConversation room) async {
+    final cleanName =
+        room.title.startsWith('# ') ? room.title.substring(2) : room.title;
+    final parts = room.subtitle.split(' • ');
+    final initialDesc = parts.length > 1 ? parts.sublist(1).join(' • ') : '';
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierColor: const Color(0x730F172A),
+      builder: (_) => _ManageRoomDialog(
+        initialName: cleanName,
+        initialDescription: initialDesc,
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result['action'] == 'delete') {
+      try {
+        await widget.chatClient.deleteRoom(
+          apiUrl: widget.apiUrl,
+          token: widget.token,
+          roomId: room.id,
+        );
+        if (!mounted) return;
+        setState(() {
+          _rooms = _rooms.where((r) => r.id != room.id).toList();
+          if (_selectedId == room.id) {
+            _selectedId = _rooms.isNotEmpty
+                ? _rooms.first.id
+                : (_directs.isNotEmpty ? _directs.first.id : null);
+          }
+        });
+        if (_selectedId != null) {
+          await _loadConversationDetails(_selectedId!);
+        }
+      } catch (err) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err.toString())),
+        );
+      }
+      return;
+    }
+    if (result['action'] == 'save') {
+      try {
+        final updated = await widget.chatClient.updateRoom(
+          apiUrl: widget.apiUrl,
+          token: widget.token,
+          roomId: room.id,
+          name: result['name'] as String,
+          description: result['description'] as String?,
+          category: result['category'] as String?,
+        );
+        if (!mounted) return;
+        setState(() {
+          _rooms = _rooms.map((r) => r.id == room.id ? updated : r).toList();
+        });
+      } catch (err) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err.toString())),
+        );
+      }
+    }
+  }
+
+  Future<void> _openReportMessageDialog(ChatMessage msg) async {
+    final reason = await showDialog<String>(
+      context: context,
+      barrierColor: const Color(0x730F172A),
+      builder: (_) => const _ReportMessageDialog(),
+    );
+    if (reason == null || reason.trim().isEmpty || !mounted) return;
+    try {
+      await widget.chatClient.reportMessage(
+        apiUrl: widget.apiUrl,
+        token: widget.token,
+        messageId: msg.id,
+        reason: reason.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Denúncia enviada. Obrigado por ajudar a manter a comunidade segura.',
+          ),
+        ),
+      );
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.toString())),
+      );
+    }
+  }
+
+  Future<void> _toggleMemberModerator(RoomMember member) async {
+    final active = _activeConversation;
+    if (active == null || !active.isRoom) return;
+    final nextRole = member.role == 'Mod' ? 'user' : 'moderator';
+    try {
+      await widget.chatClient.updateMemberRole(
+        apiUrl: widget.apiUrl,
+        token: widget.token,
+        roomId: active.id,
+        userId: member.id,
+        role: nextRole,
+      );
+      if (!mounted) return;
+      setState(() {
+        _roomMembers = _roomMembers.map((m) {
+          if (m.id != member.id) return m;
+          return RoomMember(
+            id: m.id,
+            name: m.name,
+            presence: m.presence,
+            avatarUrl: m.avatarUrl,
+            role: nextRole == 'moderator' ? 'Mod' : null,
+          );
+        }).toList();
+      });
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.toString())),
+      );
+    }
+  }
+
+  Future<void> _kickRoomMember(RoomMember member) async {
+    final active = _activeConversation;
+    if (active == null || !active.isRoom) return;
+    try {
+      await widget.chatClient.kickMember(
+        apiUrl: widget.apiUrl,
+        token: widget.token,
+        roomId: active.id,
+        userId: member.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _roomMembers = _roomMembers.where((m) => m.id != member.id).toList();
+      });
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.toString())),
+      );
+    }
+  }
+
   void _toggleMessageLike(ChatMessage msg) {
     final active = _activeConversation;
     if (active == null || !active.isRoom || msg.id.isEmpty) return;
@@ -2626,6 +2781,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     ),
                   ),
                 const SizedBox(width: 8),
+                if (active.isRoom && _isCurrentUserRoomOwner)
+                  IconButton(
+                    onPressed: () => _openManageRoomDialog(active),
+                    icon: Icon(
+                      Icons.tune_rounded,
+                      color: theme.textMuted,
+                    ),
+                    tooltip: 'Gerenciar sala',
+                  ),
                 IconButton(
                   onPressed: () => _toggleFavorite(active),
                   icon: Icon(
@@ -2839,6 +3003,31 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                                       fontSize: 10.5,
                                                       fontWeight:
                                                           FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                              if (!msg.isSent &&
+                                                  msg.id.isNotEmpty) ...[
+                                                const SizedBox(width: 4),
+                                                Tooltip(
+                                                  message: 'Denunciar mensagem',
+                                                  child: InkWell(
+                                                    onTap: () =>
+                                                        _openReportMessageDialog(
+                                                            msg),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              2),
+                                                      child: Icon(
+                                                        Icons.flag_outlined,
+                                                        size: 14,
+                                                        color: theme.textMuted,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -3477,6 +3666,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           presence: m.presence,
                           role: m.role,
                           theme: theme,
+                          canModerate: (_isCurrentUserRoomOwner ||
+                                  _isCurrentUserRoomMod) &&
+                              m.id != widget.user.id,
+                          canChangeRole:
+                              _isCurrentUserRoomOwner && m.id != widget.user.id,
+                          onToggleMod: () => _toggleMemberModerator(m),
+                          onKick: () => _kickRoomMember(m),
                         ),
                       const SizedBox(height: 12),
                     ],
@@ -3491,6 +3687,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           avatarUrl: m.avatarUrl,
                           presence: m.presence,
                           theme: theme,
+                          canModerate: (_isCurrentUserRoomOwner ||
+                                  _isCurrentUserRoomMod) &&
+                              m.id != widget.user.id,
+                          canChangeRole:
+                              _isCurrentUserRoomOwner && m.id != widget.user.id,
+                          onToggleMod: () => _toggleMemberModerator(m),
+                          onKick: () => _kickRoomMember(m),
                         ),
                     ],
                   ],
@@ -3881,6 +4084,10 @@ class _MemberRow extends StatelessWidget {
     required this.theme,
     this.avatarUrl,
     this.role,
+    this.canModerate = false,
+    this.canChangeRole = false,
+    this.onToggleMod,
+    this.onKick,
   });
 
   final String name;
@@ -3888,6 +4095,10 @@ class _MemberRow extends StatelessWidget {
   final UserPresence presence;
   final SkyRippleTheme theme;
   final String? role;
+  final bool canModerate;
+  final bool canChangeRole;
+  final VoidCallback? onToggleMod;
+  final VoidCallback? onKick;
 
   @override
   Widget build(BuildContext context) {
@@ -3915,6 +4126,41 @@ class _MemberRow extends StatelessWidget {
             ),
           ),
           if (role != null) _RolePillBadge(role: role!),
+          if (canModerate)
+            PopupMenuButton<String>(
+              icon: Icon(
+                Icons.more_vert_rounded,
+                size: 16,
+                color: theme.textMuted,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onSelected: (value) {
+                if (value == 'toggle_mod') {
+                  onToggleMod?.call();
+                } else if (value == 'kick') {
+                  onKick?.call();
+                }
+              },
+              itemBuilder: (_) => [
+                if (canChangeRole)
+                  PopupMenuItem<String>(
+                    value: 'toggle_mod',
+                    child: Text(
+                      role == 'Mod'
+                          ? 'Remover Moderador'
+                          : 'Promover a Moderador',
+                    ),
+                  ),
+                PopupMenuItem<String>(
+                  value: 'kick',
+                  child: Text(
+                    'Expulsar da sala',
+                    style: TextStyle(color: theme.busyRed),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -4339,6 +4585,292 @@ class _EditMessageDialogState extends State<_EditMessageDialog> {
                     onPressed: _submit,
                   ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ManageRoomDialog extends StatefulWidget {
+  const _ManageRoomDialog({
+    required this.initialName,
+    required this.initialDescription,
+  });
+
+  final String initialName;
+  final String initialDescription;
+
+  @override
+  State<_ManageRoomDialog> createState() => _ManageRoomDialogState();
+}
+
+class _ManageRoomDialogState extends State<_ManageRoomDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _catCtrl;
+  bool _confirmingDelete = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initialName);
+    _descCtrl = TextEditingController(text: widget.initialDescription);
+    _catCtrl = TextEditingController(text: 'Geral');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
+    _catCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(context).pop(<String, dynamic>{
+      'action': 'save',
+      'name': name,
+      'description': _descCtrl.text.trim(),
+      'category': _catCtrl.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SkyRippleTheme.of(context);
+    return Dialog(
+      backgroundColor: theme.panelSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.borderSubtle),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Gerenciar sala',
+                style: TextStyle(
+                  color: theme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Nome da sala',
+                style: TextStyle(
+                  color: theme.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              WellInput(
+                controller: _nameCtrl,
+                hintText: 'Nome da sala',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Descrição',
+                style: TextStyle(
+                  color: theme.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              WellInput(
+                controller: _descCtrl,
+                hintText: 'Descrição da sala',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Categoria',
+                style: TextStyle(
+                  color: theme.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              WellInput(
+                controller: _catCtrl,
+                hintText: 'Geral',
+                onSubmitted: (_) => _save(),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_confirmingDelete)
+                      AeroButton(
+                        label: 'Confirmar exclusão',
+                        variant: AeroButtonVariant.ghost,
+                        height: 34,
+                        onPressed: () => Navigator.of(context).pop(
+                          <String, dynamic>{'action': 'delete'},
+                        ),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _confirmingDelete = true),
+                        child: Text(
+                          'Excluir sala',
+                          style: TextStyle(
+                            color: theme.busyRed,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AeroButton(
+                          label: 'Cancelar',
+                          variant: AeroButtonVariant.secondary,
+                          height: 34,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const SizedBox(width: 8),
+                        AeroButton(
+                          label: 'Salvar',
+                          height: 34,
+                          onPressed: _save,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportMessageDialog extends StatefulWidget {
+  const _ReportMessageDialog();
+
+  @override
+  State<_ReportMessageDialog> createState() => _ReportMessageDialogState();
+}
+
+class _ReportMessageDialogState extends State<_ReportMessageDialog> {
+  final TextEditingController _reasonCtrl = TextEditingController();
+  static const List<String> _presets = [
+    'Spam ou propaganda',
+    'Assédio ou ofensa',
+    'Conteúdo inadequado',
+  ];
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final reason = _reasonCtrl.text.trim();
+    if (reason.isNotEmpty) {
+      Navigator.of(context).pop(reason);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SkyRippleTheme.of(context);
+    return Dialog(
+      backgroundColor: theme.panelSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.borderSubtle),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Denunciar mensagem',
+                style: TextStyle(
+                  color: theme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Selecione ou descreva o motivo da denúncia:',
+                style: TextStyle(
+                  color: theme.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final preset in _presets)
+                    ActionChip(
+                      label: Text(
+                        preset,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () {
+                        setState(() => _reasonCtrl.text = preset);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              WellInput(
+                controller: _reasonCtrl,
+                hintText: 'Descreva o motivo...',
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AeroButton(
+                      label: 'Cancelar',
+                      variant: AeroButtonVariant.secondary,
+                      height: 34,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    AeroButton(
+                      label: 'Enviar denúncia',
+                      height: 34,
+                      onPressed: _submit,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

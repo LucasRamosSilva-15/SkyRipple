@@ -193,20 +193,22 @@ class _FakeChatClient implements ChatApiClient {
     ];
   }
 
+  List<RoomMember> roomMembersOverride = const [
+    RoomMember(
+      id: 'u3',
+      name: 'Ana Beatriz',
+      presence: UserPresence.online,
+      role: 'Dono',
+    ),
+  ];
+
   @override
   Future<List<RoomMember>> listRoomMembers({
     required String apiUrl,
     required String token,
     required String roomId,
   }) async {
-    return const [
-      RoomMember(
-        id: 'u3',
-        name: 'Ana Beatriz',
-        presence: UserPresence.online,
-        role: 'Dono',
-      ),
-    ];
+    return roomMembersOverride;
   }
 
   @override
@@ -447,6 +449,76 @@ class _FakeChatClient implements ChatApiClient {
     required Map<String, dynamic> publicKey,
   }) async {
     publicKeys['u1'] = Map<String, dynamic>.from(publicKey);
+  }
+
+  String? updatedRoomName;
+  String? deletedRoomId;
+  String? updatedMemberRole;
+  String? kickedMemberId;
+  String? reportedMessageId;
+  String? reportedReason;
+
+  @override
+  Future<ChatConversation> updateRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String name,
+    String? description,
+    String? category,
+  }) async {
+    updatedRoomName = name;
+    return ChatConversation(
+      id: roomId,
+      title: name.startsWith('#') ? name : '# $name',
+      preview: description ?? 'Sala temática',
+      timestamp: '24 membros',
+      isRoom: true,
+      subtitle: '24 membros • ${description ?? 'Geral'}',
+      membersCount: 24,
+    );
+  }
+
+  @override
+  Future<void> deleteRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+  }) async {
+    deletedRoomId = roomId;
+  }
+
+  @override
+  Future<void> updateMemberRole({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    required String role,
+  }) async {
+    updatedMemberRole = '$userId:$role';
+  }
+
+  @override
+  Future<void> kickMember({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    String? reason,
+  }) async {
+    kickedMemberId = userId;
+  }
+
+  @override
+  Future<void> reportMessage({
+    required String apiUrl,
+    required String token,
+    required String messageId,
+    required String reason,
+  }) async {
+    reportedMessageId = messageId;
+    reportedReason = reason;
   }
 }
 
@@ -1249,6 +1321,103 @@ void main() {
       await tester.pumpAndSettle();
       expect(audioService.stoppedPlayback, isTrue);
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Room management (edit/delete), member moderation, and message reporting work',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final chatClient = _FakeChatClient();
+      chatClient.roomMembersOverride = const [
+        RoomMember(
+          id: 'u1',
+          name: 'Lucas Ramos',
+          presence: UserPresence.online,
+          role: 'Dono',
+        ),
+        RoomMember(
+          id: 'u2',
+          name: 'Marina Oliveira',
+          presence: UserPresence.online,
+        ),
+      ];
+      final realtimeClient = _ControllableRealtimeClient();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkyRippleTheme.buildThemeData(
+            isDark: false,
+            accent: SkyRippleAccent.blue,
+          ),
+          home: MainShellScreen(
+            user: const SkyRippleUser(
+              id: 'u1',
+              name: 'Lucas Ramos',
+              email: 'lucas@example.com',
+            ),
+            token: 'token-123',
+            apiUrl: 'https://api.example.com',
+            chatClient: chatClient,
+            realtimeClient: realtimeClient,
+            isDark: false,
+            accent: SkyRippleAccent.blue,
+            initialPresence: UserPresence.online,
+            onThemeChanged: (_) {},
+            onAccentChanged: (_) {},
+            onPresenceChanged: (_) {},
+            onSignOut: () {},
+            e2eeService: E2eeService(keyStore: MemoryE2eeKeyStore()),
+            audioService: _FakeAudioService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Salas').first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.flag_outlined).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Denunciar mensagem'), findsOneWidget);
+      await tester.tap(find.text('Spam ou propaganda'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enviar denúncia'));
+      await tester.pumpAndSettle();
+      expect(chatClient.reportedMessageId, 'rm1');
+      expect(chatClient.reportedReason, 'Spam ou propaganda');
+
+      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Promover a Moderador'));
+      await tester.pumpAndSettle();
+      expect(chatClient.updatedMemberRole, 'u2:moderator');
+
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Gerenciar sala'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        ).first,
+        'Flutter Pro',
+      );
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      expect(chatClient.updatedRoomName, 'Flutter Pro');
+      expect(find.text('# Flutter Pro'), findsWidgets);
+
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Excluir sala'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmar exclusão'));
+      await tester.pumpAndSettle();
+      expect(chatClient.deletedRoomId, 'r1');
     },
   );
 }

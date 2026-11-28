@@ -155,6 +155,44 @@ abstract class ChatApiClient {
     required String token,
     required Map<String, dynamic> publicKey,
   });
+
+  Future<ChatConversation> updateRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String name,
+    String? description,
+    String? category,
+  });
+
+  Future<void> deleteRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+  });
+
+  Future<void> updateMemberRole({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    required String role,
+  });
+
+  Future<void> kickMember({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    String? reason,
+  });
+
+  Future<void> reportMessage({
+    required String apiUrl,
+    required String token,
+    required String messageId,
+    required String reason,
+  });
 }
 
 class HttpChatApiClient implements ChatApiClient {
@@ -594,6 +632,99 @@ class HttpChatApiClient implements ChatApiClient {
       url: '${_normalize(apiUrl)}/directs/keys',
       token: token,
       body: {'publicKey': publicKey},
+    );
+  }
+
+  @override
+  Future<ChatConversation> updateRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String name,
+    String? description,
+    String? category,
+  }) async {
+    final decoded = await _request(
+      method: 'PUT',
+      url: '${_normalize(apiUrl)}/rooms/$roomId',
+      token: token,
+      body: {
+        'name': name,
+        'description': ?description,
+        'category': ?category,
+      },
+    );
+    if (decoded is Map<String, dynamic>) {
+      final raw = decoded['room'] is Map<String, dynamic>
+          ? decoded['room'] as Map<String, dynamic>
+          : decoded;
+      return ChatConversation.fromRoomJson(raw);
+    }
+    throw const AuthApiException('Resposta inválida ao atualizar sala.');
+  }
+
+  @override
+  Future<void> deleteRoom({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+  }) async {
+    await _request(
+      method: 'DELETE',
+      url: '${_normalize(apiUrl)}/rooms/$roomId',
+      token: token,
+    );
+  }
+
+  @override
+  Future<void> updateMemberRole({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    required String role,
+  }) async {
+    await _request(
+      method: 'PATCH',
+      url: '${_normalize(apiUrl)}/rooms/$roomId/members/$userId/role',
+      token: token,
+      body: {'role': role},
+    );
+  }
+
+  @override
+  Future<void> kickMember({
+    required String apiUrl,
+    required String token,
+    required String roomId,
+    required String userId,
+    String? reason,
+  }) async {
+    await _request(
+      method: 'DELETE',
+      url: '${_normalize(apiUrl)}/rooms/$roomId/members/$userId',
+      token: token,
+      body: {
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+    );
+  }
+
+  @override
+  Future<void> reportMessage({
+    required String apiUrl,
+    required String token,
+    required String messageId,
+    required String reason,
+  }) async {
+    await _request(
+      method: 'POST',
+      url: '${_normalize(apiUrl)}/reports',
+      token: token,
+      body: {
+        'message_id': messageId,
+        'reason': reason,
+      },
     );
   }
 
