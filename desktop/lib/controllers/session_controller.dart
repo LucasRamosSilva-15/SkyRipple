@@ -94,6 +94,30 @@ class SessionController extends ChangeNotifier {
     await updatePreferences(_preferences.copyWith(bio: bio));
   }
 
+  Future<AuthResult> signInWithGoogle() {
+    return authClient.signInWithGoogle(apiUrl: _preferences.apiUrl);
+  }
+
+  Future<void> completeOAuthPasswordSetup({
+    required AuthResult pendingResult,
+    required String password,
+    required bool keepSession,
+  }) async {
+    final updatedUser = await authClient.setPassword(
+      apiUrl: _preferences.apiUrl,
+      token: pendingResult.token,
+      password: password,
+    );
+    await handleAuthenticated(
+      AuthResult(
+        user: updatedUser,
+        token: pendingResult.token,
+        hasPassword: true,
+      ),
+      keepSession,
+    );
+  }
+
   Future<void> handleAuthenticated(AuthResult result, bool keepSession) async {
     if (keepSession) {
       await storage.saveSession(token: result.token, user: result.user);
