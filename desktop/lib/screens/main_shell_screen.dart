@@ -1,8 +1,6 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import '../controllers/media_controller.dart';
+import '../controllers/notifications_controller.dart';
 import '../models/chat_models.dart';
 import '../models/user_session.dart';
 import '../services/audio_service.dart';
@@ -12,6 +10,8 @@ import '../services/e2ee_service.dart';
 import '../services/realtime_service.dart';
 import '../theme/skyripple_theme.dart';
 import '../widgets/aero_button.dart';
+import '../widgets/chat/chat_composer.dart';
+import '../widgets/chat/chat_header.dart';
 import '../widgets/chat/message_row.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/modals/create_room_dialog.dart';
@@ -27,7 +27,6 @@ import '../widgets/shell/favorites_stage.dart';
 import '../widgets/shell/left_rail.dart';
 import '../widgets/shell/roster_panel.dart';
 import '../widgets/user_avatar.dart';
-import '../widgets/well_input.dart';
 
 enum _NavSection {
   directs,
@@ -99,9 +98,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
   String? _nextCursor;
   bool _sending = false;
   String? _statusError;
-  String? _pendingImageUrl;
-  Map<String, dynamic>? _pendingAttachment;
-  String? _pendingAttachmentLabel;
 
   late UserPresence _myPresence;
   late String _displayName;
@@ -110,17 +106,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
   List<ChatConversation> _directs = [];
   List<ChatConversation> _rooms = [];
   List<FavoriteItem> _favorites = [];
-  List<AppNotification> _notifications = [];
   List<ChatMessage> _messages = [];
   List<RoomMember> _roomMembers = [];
   Set<String> _onlineUserIds = {};
   late final E2eeService _e2ee;
   ConversationCrypto? _activeCrypto;
-  late final AudioService _audioService;
-  bool _isRecordingAudio = false;
-  Timer? _recordingTimer;
-  Duration _recordingDuration = Duration.zero;
-  String? _playingMessageId;
+  late final NotificationsController _notificationsController;
+  late final MediaController _mediaController;
 
   Future<List<ChatMessage>> _decryptDirectMessages(
     List<ChatMessage> list,
@@ -147,66 +139,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  int get _unreadNotificationsCount =>
-      _notifications.where((n) => !n.read).length;
-
   int get _totalUnreadMessagesCount =>
       _directs.fold<int>(0, (sum, item) => sum + item.unread) +
       _rooms.fold<int>(0, (sum, item) => sum + item.unread);
 
-  Future<void> _markNotificationRead(AppNotification notification) async {
-    if (notification.read) return;
-    setState(() {
-      _notifications = _notifications
-          .map((n) => n.id == notification.id ? n.copyWith(read: true) : n)
-          .toList();
-    });
-    try {
-      await widget.chatClient.markNotificationRead(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-        notificationId: notification.id,
-      );
-    } catch (_) {}
-  }
-
-  Future<void> _markAllNotificationsRead() async {
-    if (_unreadNotificationsCount == 0) return;
-    setState(() {
-      _notifications =
-          _notifications.map((n) => n.copyWith(read: true)).toList();
-    });
-    try {
-      await widget.chatClient.markAllNotificationsRead(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-      );
-    } catch (_) {}
-  }
-
-  Future<void> _clearAllNotifications() async {
-    if (_notifications.isEmpty) return;
-    setState(() {
-      _notifications = [];
-    });
-    try {
-      await widget.chatClient.clearNotifications(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-      );
-    } catch (_) {}
-  }
-
   void _openNotificationLink(String? link) {
-    if (link == null || link.trim().isEmpty) return;
-    final parsed = Uri.tryParse(
-      link.startsWith('http') ? link : 'http://local$link',
-    );
-    if (parsed == null) return;
-    final convId = parsed.queryParameters['conv'];
-    if (convId != null && convId.isNotEmpty) {
+    final target = _notificationsController.resolveNotificationTarget(link);
+    if (target == null) return;
+    if (target.kind == NotificationTargetKind.direct) {
       for (final d in _directs) {
-        if (d.id == convId) {
+        if (d.id == target.id) {
           setState(() {
             _navSection = _NavSection.directs;
             _rosterFilter = _RosterFilter.directs;
@@ -215,11 +157,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
           return;
         }
       }
-    }
-    final roomId = parsed.queryParameters['room'];
-    if (roomId != null && roomId.isNotEmpty) {
+    } else {
       for (final r in _rooms) {
-        if (r.id == roomId) {
+        if (r.id == target.id) {
           setState(() {
             _navSection = _NavSection.rooms;
             _rosterFilter = _RosterFilter.rooms;
@@ -234,19 +174,22 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Future<void> _openNotificationsDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => NotificationsDialog(
-        getNotifications: () => _notifications,
-        onMarkAllRead: _markAllNotificationsRead,
-        onClearAll: _clearAllNotifications,
-        onTapItem: (item) async {
-          await _markNotificationRead(item);
-          if (item.link != null &&
-              item.link!.trim().isNotEmpty &&
-              dialogContext.mounted) {
-            Navigator.of(dialogContext).pop();
-            _openNotificationLink(item.link);
-          }
-        },
+      builder: (dialogContext) => ListenableBuilder(
+        listenable: _notificationsController,
+        builder: (_, _) => NotificationsDialog(
+          getNotifications: () => _notificationsController.items,
+          onMarkAllRead: _notificationsController.markAllRead,
+          onClearAll: _notificationsController.clearAll,
+          onTapItem: (item) async {
+            await _notificationsController.markRead(item);
+            if (item.link != null &&
+                item.link!.trim().isNotEmpty &&
+                dialogContext.mounted) {
+              Navigator.of(dialogContext).pop();
+              _openNotificationLink(item.link);
+            }
+          },
+        ),
       ),
     );
   }
@@ -259,7 +202,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void initState() {
     super.initState();
     _e2ee = widget.e2eeService ?? E2eeService();
-    _audioService = widget.audioService ?? SystemAudioService();
+    _notificationsController = NotificationsController(
+      chatClient: widget.chatClient,
+      apiUrl: widget.apiUrl,
+      token: widget.token,
+    );
+    _mediaController = MediaController(
+      audioService: widget.audioService ?? SystemAudioService(),
+    );
     _myPresence = widget.initialPresence;
     _displayName = widget.user.name;
     _bio = widget.initialBio;
@@ -455,11 +405,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       },
       onNotification: (payload) {
         if (!mounted) return;
-        final item = AppNotification.fromJson(payload);
-        final exists = _notifications.any((n) => n.id.isNotEmpty && n.id == item.id);
-        if (!exists) {
-          setState(() => _notifications = [item, ..._notifications]);
-        }
+        _notificationsController.handleIncomingNotification(payload);
       },
     );
   }
@@ -507,11 +453,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
         }
       }
 
+      _notificationsController.setNotifications(loadedNotifications);
       setState(() {
         _directs = loadedDirects;
         _rooms = loadedRooms;
         _favorites = loadedFavorites;
-        _notifications = loadedNotifications;
         _selectedId = initialSelected;
         _loadingLists = false;
       });
@@ -758,8 +704,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   void dispose() {
-    _recordingTimer?.cancel();
-    _audioService.dispose();
+    _notificationsController.dispose();
+    _mediaController.dispose();
     widget.realtimeClient.dispose();
     _messagesScrollController.removeListener(_onMessagesScroll);
     _messagesScrollController.dispose();
@@ -768,135 +714,39 @@ class _MainShellScreenState extends State<MainShellScreen> {
     super.dispose();
   }
 
-  String _formatRecordingDuration(Duration duration) {
-    final totalSeconds = duration.inSeconds;
-    final minutes = totalSeconds ~/ 60;
-    final seconds = totalSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
-
   Future<void> _startAudioRecording() async {
-    if (_sending || _isRecordingAudio) return;
-    try {
-      final supported = await _audioService.isRecordingSupported;
-      if (!supported) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Gravação de áudio indisponível neste dispositivo.',
-            ),
-          ),
-        );
-        return;
-      }
-      await _audioService.startRecording();
-      if (!mounted) return;
-      _recordingTimer?.cancel();
-      setState(() {
-        _isRecordingAudio = true;
-        _recordingDuration = Duration.zero;
-      });
-      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || !_isRecordingAudio) return;
-        setState(() {
-          _recordingDuration += const Duration(seconds: 1);
-        });
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isRecordingAudio = false);
+    if (_sending || _mediaController.isRecordingAudio) return;
+    final error = await _mediaController.startRecording();
+    if (error != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível iniciar a gravação.')),
+        SnackBar(content: Text(error)),
       );
     }
   }
 
   Future<void> _cancelAudioRecording() async {
-    _recordingTimer?.cancel();
-    _recordingTimer = null;
-    if (_isRecordingAudio && mounted) {
-      setState(() {
-        _isRecordingAudio = false;
-        _recordingDuration = Duration.zero;
-      });
-    }
-    await _audioService.cancelRecording();
+    await _mediaController.cancelRecording();
   }
 
   Future<void> _stopAndSendAudioRecording() async {
-    if (!_isRecordingAudio) return;
-    _recordingTimer?.cancel();
-    _recordingTimer = null;
-    setState(() {
-      _isRecordingAudio = false;
-      _recordingDuration = Duration.zero;
-    });
-    try {
-      final recorded = await _audioService.stopRecording();
-      if (!mounted || recorded == null) return;
-      if (recorded.bytes.length > 5 * 1024 * 1024) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('O áudio gravado excede o limite de 5 MB.'),
-          ),
-        );
-        return;
-      }
-      setState(() {
-        _pendingImageUrl = null;
-        _pendingAttachment = {
-          'url': recorded.dataUrl,
-          'type': recorded.mimeType,
-          'name': recorded.fileName,
-          'size': recorded.bytes.length,
-        };
-        _pendingAttachmentLabel = recorded.fileName;
-      });
-      await _sendMessage();
-    } catch (_) {
-      if (!mounted) return;
+    final result = await _mediaController.stopAndBuildAudioAttachment();
+    if (!mounted) return;
+    if (result.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Erro ao finalizar a gravação de áudio.')),
+        SnackBar(content: Text(result.error!)),
       );
+      return;
+    }
+    if (result.attachment != null) {
+      await _sendMessage();
     }
   }
 
   Future<void> _toggleAudioPlayback(ChatMessage msg) async {
-    final url = msg.attachmentUrl;
-    if (url == null || url.isEmpty) return;
-    if (_playingMessageId == msg.id) {
-      await _audioService.stopPlayback();
-      if (!mounted) return;
-      setState(() => _playingMessageId = null);
-      return;
-    }
-    try {
-      final supported = await _audioService.isPlaybackSupported;
-      if (!supported) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reprodução de áudio indisponível neste dispositivo.'),
-          ),
-        );
-        return;
-      }
-      setState(() => _playingMessageId = msg.id);
-      await _audioService.play(
-        url,
-        messageId: msg.id,
-        onCompleted: () {
-          if (mounted && _playingMessageId == msg.id) {
-            setState(() => _playingMessageId = null);
-          }
-        },
-      );
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _playingMessageId = null);
+    final error = await _mediaController.togglePlayback(msg);
+    if (error != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível reproduzir o áudio.')),
+        SnackBar(content: Text(error)),
       );
     }
   }
@@ -937,100 +787,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
         .toList();
   }
 
-  String? _mimeTypeForName(String name) {
-    final lower = name.toLowerCase();
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-    if (lower.endsWith('.gif')) return 'image/gif';
-    if (lower.endsWith('.webp')) return 'image/webp';
-    if (lower.endsWith('.pdf')) return 'application/pdf';
-    if (lower.endsWith('.txt')) return 'text/plain';
-    if (lower.endsWith('.csv')) return 'text/csv';
-    if (lower.endsWith('.zip')) return 'application/zip';
-    if (lower.endsWith('.doc')) return 'application/msword';
-    if (lower.endsWith('.docx')) {
-      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    }
-    if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
-    if (lower.endsWith('.xlsx')) {
-      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    }
-    if (lower.endsWith('.ppt')) return 'application/vnd.ms-powerpoint';
-    if (lower.endsWith('.pptx')) {
-      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-    }
-    if (lower.endsWith('.mp3')) return 'audio/mpeg';
-    if (lower.endsWith('.wav')) return 'audio/wav';
-    if (lower.endsWith('.ogg')) return 'audio/ogg';
-    if (lower.endsWith('.m4a')) return 'audio/mp4';
-    if (lower.endsWith('.aac')) return 'audio/aac';
-    return null;
-  }
-
   Future<void> _pickAttachment() async {
-    const typeGroup = XTypeGroup(
-      label: 'Imagens e arquivos',
-      extensions: [
-        'png',
-        'jpg',
-        'jpeg',
-        'gif',
-        'webp',
-        'pdf',
-        'txt',
-        'csv',
-        'zip',
-        'doc',
-        'docx',
-        'xls',
-        'xlsx',
-        'ppt',
-        'pptx',
-        'mp3',
-        'wav',
-        'ogg',
-        'm4a',
-        'aac',
-      ],
-    );
-    final file = await openFile(acceptedTypeGroups: [typeGroup]);
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    if (bytes.length > 5 * 1024 * 1024) {
-      _showNotice('O arquivo excede o limite de 5 MB.');
-      return;
+    final error = await _mediaController.pickAttachment();
+    if (error != null && mounted) {
+      _showNotice(error);
     }
-    final mime = _mimeTypeForName(file.name);
-    if (mime == null) {
-      _showNotice('Formato de arquivo não suportado.');
-      return;
-    }
-    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
-    setState(() {
-      if (mime.startsWith('image/')) {
-        _pendingImageUrl = dataUrl;
-        _pendingAttachment = null;
-        _pendingAttachmentLabel = 'Imagem: ${file.name}';
-      } else {
-        _pendingImageUrl = null;
-        _pendingAttachment = {
-          'url': dataUrl,
-          'type': mime,
-          'name': file.name,
-          'size': bytes.length,
-        };
-        _pendingAttachmentLabel = 'Anexo: ${file.name}';
-      }
-    });
-  }
-
-  void _clearPendingAttachment() {
-    setState(() {
-      _pendingImageUrl = null;
-      _pendingAttachment = null;
-      _pendingAttachmentLabel = null;
-    });
   }
 
   void _showNotice(String message) {
@@ -1410,24 +1171,18 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Future<void> _saveAttachment(ChatMessage msg) async {
-    final bytes = decodeDataUrlBytes(msg.attachmentUrl);
-    if (bytes == null) {
-      _showNotice('Anexo indisponível para download.');
-      return;
+    final notice = await _mediaController.saveAttachment(msg);
+    if (notice != null && mounted) {
+      _showNotice(notice);
     }
-    final fileName = msg.fileName ?? 'anexo';
-    final location = await getSaveLocation(suggestedName: fileName);
-    if (location == null) return;
-    await File(location.path).writeAsBytes(bytes);
-    if (!mounted) return;
-    _showNotice('Arquivo salvo em ${location.path}');
   }
 
   Future<void> _sendMessage() async {
     final active = _activeConversation;
     final text = _composerController.text.trim();
-    final imageUrl = _pendingImageUrl;
-    final attachment = _pendingAttachment;
+    final imageUrl = _mediaController.pendingImageUrl;
+    final attachment = _mediaController.pendingAttachment;
+    final attachmentLabel = _mediaController.pendingAttachmentLabel;
     if (active == null ||
         (text.isEmpty && imageUrl == null && attachment == null) ||
         _sending) {
@@ -1435,7 +1190,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     }
     setState(() => _sending = true);
     _composerController.clear();
-    _clearPendingAttachment();
+    _mediaController.clearPendingAttachment();
     try {
       final ChatMessage displaySent;
       if (active.isRoom) {
@@ -1519,9 +1274,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
       setState(() {
         _sending = false;
         _composerController.text = text;
-        _pendingImageUrl = imageUrl;
-        _pendingAttachment = attachment;
       });
+      _mediaController.restorePendingAttachment(
+        imageUrl: imageUrl,
+        attachment: attachment,
+        label: attachmentLabel,
+      );
     }
   }
 
@@ -1839,13 +1597,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
         : (_navSection == _NavSection.rooms
             ? LeftNavTab.rooms
             : LeftNavTab.favorites);
-    return LeftRail(
-      displayName: _displayName,
-      avatarUrl: widget.user.avatarUrl,
-      myPresence: _myPresence,
-      activeTab: activeTab,
-      unreadMessagesCount: _totalUnreadMessagesCount,
-      unreadNotificationsCount: _unreadNotificationsCount,
+    return ListenableBuilder(
+      listenable: _notificationsController,
+      builder: (_, _) => LeftRail(
+        displayName: _displayName,
+        avatarUrl: widget.user.avatarUrl,
+        myPresence: _myPresence,
+        activeTab: activeTab,
+        unreadMessagesCount: _totalUnreadMessagesCount,
+        unreadNotificationsCount: _notificationsController.unreadCount,
       onPresenceChanged: (value) {
         setState(() => _myPresence = value);
         widget.onPresenceChanged(value);
@@ -1874,6 +1634,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       onRefresh: _loadInitialData,
       onToggleTheme: () => widget.onThemeChanged(!theme.isDark),
       onOpenSettings: _openSettingsModal,
+      ),
     );
   }
 
@@ -1941,132 +1702,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
       color: theme.stageBackground,
       child: Column(
         children: [
-          Container(
-            height: 68,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: theme.borderSubtle)),
-            ),
-            child: Row(
-              children: [
-                UserAvatar(
-                  label: active.title,
-                  avatarUrl: active.avatarUrl,
-                  size: 38,
-                  isRoom: active.isRoom,
-                  presence: active.isRoom ? null : active.presence,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        active.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        active.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: active.presence == UserPresence.offline
-                              ? theme.textMuted
-                              : theme.onlineGreen,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!active.isRoom && active.isE2ee)
-                  Tooltip(
-                    message: _activeCrypto != null
-                        ? 'Criptografia ponta a ponta ativa\nCódigo de segurança: ${_activeCrypto!.safetyNumber}'
-                        : 'Aguardando chave pública do contato para ativar E2EE',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (_activeCrypto != null
-                                ? theme.onlineGreen
-                                : theme.awayAmber)
-                            .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _activeCrypto != null
-                                ? Icons.verified_user_outlined
-                                : Icons.lock_clock_outlined,
-                            size: 13,
-                            color: _activeCrypto != null
-                                ? theme.onlineGreen
-                                : theme.awayAmber,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _activeCrypto != null ? 'E2EE' : 'E2EE pendente',
-                            style: TextStyle(
-                              color: _activeCrypto != null
-                                  ? theme.onlineGreen
-                                  : theme.awayAmber,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                if (active.isRoom && _isCurrentUserRoomOwner)
-                  IconButton(
-                    onPressed: () => _openManageRoomDialog(active),
-                    icon: Icon(
-                      Icons.tune_rounded,
-                      color: theme.textMuted,
-                    ),
-                    tooltip: 'Gerenciar sala',
-                  ),
-                IconButton(
-                  onPressed: () => _toggleFavorite(active),
-                  icon: Icon(
-                    _isFavorited(active)
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
-                    color: _isFavorited(active)
-                        ? theme.awayAmber
-                        : theme.textMuted,
-                  ),
-                  tooltip: _isFavorited(active)
-                      ? 'Remover dos favoritos'
-                      : 'Adicionar aos favoritos',
-                ),
-                IconButton(
-                  onPressed: () =>
-                      setState(() => _showInspector = !_showInspector),
-                  icon: Icon(
-                    Icons.view_sidebar_outlined,
-                    color: _showInspector ? theme.palette.main : theme.textMuted,
-                  ),
-                  tooltip: 'Painel lateral',
-                ),
-              ],
-            ),
+          ChatHeader(
+            conversation: active,
+            activeCrypto: _activeCrypto,
+            isRoomOwner: _isCurrentUserRoomOwner,
+            isFavorited: _isFavorited(active),
+            showInspector: _showInspector,
+            onManageRoom: () => _openManageRoomDialog(active),
+            onToggleFavorite: () => _toggleFavorite(active),
+            onToggleInspector: () =>
+                setState(() => _showInspector = !_showInspector),
           ),
           Expanded(
             child: _loadingMessages
@@ -2192,182 +1837,60 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                     ),
                                   ),
                                 ),
-                              MessageRow(
-                                msg: msg,
-                                isRoom: active.isRoom,
-                                currentUserId: widget.user.id,
-                                myDisplayName: _displayName,
-                                myAvatarUrl: widget.user.avatarUrl,
-                                myPresence: _myPresence,
-                                senderName: senderName,
-                                senderAvatarUrl: senderAvatar,
-                                senderPresence: senderPresence,
-                                showHeader: showHeader,
-                                isPlaying: _playingMessageId == msg.id,
-                                canEdit: _canEditMessage(msg, active),
-                                canDelete: _canDeleteMessage(msg, active),
-                                onTapSender: () => _openSenderProfileDialog(
-                                  userId: msg.senderId,
-                                  name: senderName,
-                                  avatarUrl: senderAvatar,
-                                  role: msg.role,
-                                  presence: senderPresence,
+                              ListenableBuilder(
+                                listenable: _mediaController,
+                                builder: (_, _) => MessageRow(
+                                  msg: msg,
+                                  isRoom: active.isRoom,
+                                  currentUserId: widget.user.id,
+                                  myDisplayName: _displayName,
+                                  myAvatarUrl: widget.user.avatarUrl,
+                                  myPresence: _myPresence,
+                                  senderName: senderName,
+                                  senderAvatarUrl: senderAvatar,
+                                  senderPresence: senderPresence,
+                                  showHeader: showHeader,
+                                  isPlaying: _mediaController.playingMessageId ==
+                                      msg.id,
+                                  canEdit: _canEditMessage(msg, active),
+                                  canDelete: _canDeleteMessage(msg, active),
+                                  onTapSender: () => _openSenderProfileDialog(
+                                    userId: msg.senderId,
+                                    name: senderName,
+                                    avatarUrl: senderAvatar,
+                                    role: msg.role,
+                                    presence: senderPresence,
+                                  ),
+                                  onReport: () => _openReportMessageDialog(msg),
+                                  onEdit: () => _editMessageDialog(msg),
+                                  onDelete: () => _confirmDeleteMessage(msg),
+                                  onToggleLike: () => _toggleMessageLike(msg),
+                                  onImageTap: msg.imageUrl != null
+                                      ? () => _openImagePreviewDialog(
+                                            msg.imageUrl!,
+                                          )
+                                      : null,
+                                  onActionTap: msg.attachmentUrl != null
+                                      ? (msg.kind == ChatBubbleKind.audio
+                                          ? () => _toggleAudioPlayback(msg)
+                                          : () => _saveAttachment(msg))
+                                      : null,
                                 ),
-                                onReport: () => _openReportMessageDialog(msg),
-                                onEdit: () => _editMessageDialog(msg),
-                                onDelete: () => _confirmDeleteMessage(msg),
-                                onToggleLike: () => _toggleMessageLike(msg),
-                                onImageTap: msg.imageUrl != null
-                                    ? () => _openImagePreviewDialog(
-                                          msg.imageUrl!,
-                                        )
-                                    : null,
-                                onActionTap: msg.attachmentUrl != null
-                                    ? (msg.kind == ChatBubbleKind.audio
-                                        ? () => _toggleAudioPlayback(msg)
-                                        : () => _saveAttachment(msg))
-                                    : null,
                               ),
                             ],
                           );
                         },
                       )),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: theme.borderSubtle)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_pendingAttachmentLabel != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.palette.main.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: theme.palette.main.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _pendingImageUrl != null
-                                ? Icons.image_outlined
-                                : Icons.attach_file_rounded,
-                            size: 14,
-                            color: theme.palette.main,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              _pendingAttachmentLabel!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: theme.textPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: _clearPendingAttachment,
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 15,
-                              color: theme.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_isRecordingAudio)
-                  Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: theme.busyRed,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Gravando áudio • ${_formatRecordingDuration(_recordingDuration)}',
-                          style: TextStyle(
-                            color: theme.textPrimary,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _cancelAudioRecording,
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: theme.textMuted,
-                        ),
-                        tooltip: 'Cancelar gravação',
-                      ),
-                      const SizedBox(width: 6),
-                      AeroButton(
-                        label: 'Enviar áudio',
-                        height: 42,
-                        onPressed: _stopAndSendAudioRecording,
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: _sending ? null : _pickAttachment,
-                        icon: Icon(
-                          Icons.attach_file_rounded,
-                          color: theme.palette.main,
-                        ),
-                        tooltip: 'Anexar imagem ou arquivo',
-                      ),
-                      IconButton(
-                        onPressed: _sending ? null : _startAudioRecording,
-                        icon: Icon(
-                          Icons.mic_none_rounded,
-                          color: theme.palette.main,
-                        ),
-                        tooltip: 'Gravar áudio',
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: WellInput(
-                          controller: _composerController,
-                          hintText: 'Escreva uma mensagem...',
-                          onSubmitted: (_) => _sendMessage(),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      AeroButton(
-                        label: _sending ? 'Enviando...' : 'Enviar',
-                        height: 42,
-                        onPressed: _sending ? null : _sendMessage,
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+          ChatComposer(
+            controller: _composerController,
+            mediaController: _mediaController,
+            sending: _sending,
+            onPickAttachment: _pickAttachment,
+            onStartRecording: _startAudioRecording,
+            onCancelRecording: _cancelAudioRecording,
+            onStopAndSendRecording: _stopAndSendAudioRecording,
+            onSendMessage: _sendMessage,
           ),
         ],
       ),
