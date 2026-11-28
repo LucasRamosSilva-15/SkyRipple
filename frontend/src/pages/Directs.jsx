@@ -126,7 +126,7 @@ const cacheMessages = (convId, list) => {
             if (typeof out.image === 'string' && out.image.length > 200000) out = { ...out, image: null };
             return out;
         });
-        cacheMessages(convId, slim);
+        localStorage.setItem(`chat_messages_${convId}`, JSON.stringify(slim));
     } catch { }
 };
 
@@ -232,6 +232,8 @@ const Directs = () => {
     const [imagePreview, setImagePreview] = useState(null);
     const [pendingAttachment, setPendingAttachment] = useState(null);
     const [e2eeInfo, setE2eeInfo] = useState({ active: false, safety: null });
+    const e2eeInfoRef = useRef(e2eeInfo);
+    const [e2eeRefreshTick, setE2eeRefreshTick] = useState(0);
     const [isNewConvModalOpen, setIsNewConvModalOpen] = useState(false);
     const [newContactName, setNewContactName] = useState('');
     const [registeredUsers, setRegisteredUsers] = useState([]);
@@ -314,9 +316,18 @@ const Directs = () => {
                     ];
                     setConversations(merged);
                     localStorage.setItem('chat_direct_conversations', JSON.stringify(merged));
-                    if (window.innerWidth > 768) {
-                        setSelectedConv(prev => prev || merged[0]);
-                    }
+                    setSelectedConv(prev => {
+                        if (!prev) return window.innerWidth > 768 ? merged[0] : null;
+                        if (String(prev.id).startsWith('privado-')) {
+                            const match = serverConvs.find(srv =>
+                                srv.partnerId === prev.partnerId ||
+                                srv.username === prev.username ||
+                                srv.name === prev.name
+                            );
+                            if (match) return match;
+                        }
+                        return prev;
+                    });
                 } else if (initialList.length > 0 && window.innerWidth > 768) {
                     setSelectedConv(prev => prev || initialList[0]);
                 }
@@ -478,21 +489,37 @@ const Directs = () => {
     };
 
     useEffect(() => {
-        initIdentity(currentUserId);
-    }, [currentUserId]);
+        e2eeInfoRef.current = e2eeInfo;
+    }, [e2eeInfo]);
 
     useEffect(() => {
         let cancelled = false;
-        setE2eeInfo({ active: false, safety: null });
+        initIdentity(currentUserId).then((id) => {
+            if (!cancelled && id) {
+                setE2eeRefreshTick(t => t + 1);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [currentUserId]);
+
+    const selectedPeerId = peerIdOf(selectedConv);
+    const isSelectedPeerOnline = Boolean(selectedPeerId && onlineUserIds.has(selectedPeerId));
+
+    useEffect(() => {
+        let cancelled = false;
+        if (!e2eeInfoRef.current.active || selectedConvRef.current?.id !== selectedConv?.id) {
+            setE2eeInfo({ active: false, safety: null });
+        }
         const peerId = peerIdOf(selectedConv);
         if (!selectedConv?.id || String(selectedConv.id).startsWith('privado-') || !peerId || !currentUserId) return undefined;
-        getConversationCrypto(currentUserId, peerId).then(entry => {
+        const shouldRefresh = e2eeRefreshTick > 0 || isSelectedPeerOnline;
+        getConversationCrypto(currentUserId, peerId, { refresh: shouldRefresh }).then(entry => {
             if (!cancelled) setE2eeInfo(entry ? { active: true, safety: entry.safety } : { active: false, safety: null });
         }).catch(() => {
             if (!cancelled) setE2eeInfo({ active: false, safety: null });
         });
         return () => { cancelled = true; };
-    }, [selectedConv?.id, selectedConv?.partnerId, currentUserId]);
+    }, [selectedConv?.id, selectedConv?.partnerId, currentUserId, e2eeRefreshTick, isSelectedPeerOnline]);
 
     useEffect(() => {
         if (!selectedConv?.id) return;
@@ -658,7 +685,17 @@ const Directs = () => {
         const handleReceiveMessage = async (rawMsg) => {
             let msg = rawMsg;
             if ([rawMsg.content, rawMsg.message, rawMsg.text].some(isEncryptedContent)) {
-                msg = await decryptIncoming(rawMsg, currentUserId, peerIdOf(selectedConvRef.current), convId);
+                const peerId = peerIdOf(selectedConvRef.current);
+                msg = await decryptIncoming(rawMsg, currentUserId, peerId, convId);
+                if (!e2eeInfoRef.current.active && !msg.decryptFailed && peerId) {
+                    getConversationCrypto(currentUserId, peerId, { refresh: true })
+                        .then((entry) => {
+                            if (entry && selectedConvRef.current?.id === convId) {
+                                setE2eeInfo({ active: true, safety: entry.safety });
+                            }
+                        })
+                        .catch(() => {});
+                }
             }
             processIncomingMessage(msg);
         };
