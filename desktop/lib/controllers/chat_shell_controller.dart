@@ -76,8 +76,16 @@ class ChatShellController extends ChangeNotifier {
 
   ChatConversation? get activeConversation => findById(_selectedId);
 
-  List<ChatConversation> get onlineDirects =>
-      _directs.where((d) => d.presence == UserPresence.online).toList();
+  List<ChatConversation> get onlineDirects {
+    final selfId = user.id.trim();
+    return _directs.where((d) {
+      final pid = (d.partnerId ?? '').trim();
+      return pid.isNotEmpty &&
+          pid != selfId &&
+          _onlineUserIds.contains(pid) &&
+          d.presence == UserPresence.online;
+    }).toList();
+  }
 
   int get totalUnreadMessagesCount =>
       _directs.fold<int>(0, (sum, item) => sum + item.unread) +
@@ -246,7 +254,17 @@ class ChatShellController extends ChangeNotifier {
       }
 
       notificationsController.setNotifications(loadedNotifications);
-      _directs = loadedDirects;
+      final selfId = user.id.trim();
+      _directs = loadedDirects.map((d) {
+        final pid = (d.partnerId ?? '').trim();
+        final isOnline =
+            pid.isNotEmpty && pid != selfId && _onlineUserIds.contains(pid);
+        return d.copyWith(
+          presence: isOnline ? UserPresence.online : UserPresence.offline,
+          subtitle: isOnline ? 'Online agora' : 'Offline',
+          isE2ee: false,
+        );
+      }).toList();
       _rooms = loadedRooms;
       _favorites = loadedFavorites;
       _selectedId = initialSelected;
@@ -296,16 +314,19 @@ class ChatShellController extends ChangeNotifier {
 
   Future<void> refreshAllDirectsE2ee(List<ChatConversation> directsList) async {
     for (final d in directsList) {
-      final peerId = d.partnerId ?? '';
-      if (peerId.isEmpty) continue;
-      final crypto = await e2eeService.getConversationCrypto(
-        userId: user.id,
-        peerId: peerId,
-        chatClient: chatClient,
-        apiUrl: apiUrl,
-        token: token,
-      );
-      if (_disposed) return;
+      final peerId = (d.partnerId ?? '').trim();
+      ConversationCrypto? crypto;
+      if (peerId.isNotEmpty) {
+        crypto = await e2eeService.getConversationCrypto(
+          userId: user.id,
+          peerId: peerId,
+          chatClient: chatClient,
+          apiUrl: apiUrl,
+          token: token,
+          refresh: true,
+        );
+        if (_disposed) return;
+      }
       final hasKey = crypto != null;
       _directs = _directs.map((item) {
         if (item.id == d.id) {
@@ -960,14 +981,17 @@ class ChatShellController extends ChangeNotifier {
     return UserPresence.offline;
   }
 
-  // --- Realtime event handlers ---
-
   void handleOnlineUsers(List<String> ids) {
     if (_disposed) return;
-    _onlineUserIds = ids.map((e) => e.toString()).toSet();
+    final selfId = user.id.trim();
+    _onlineUserIds = ids
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
     _directs = _directs.map((d) {
+      final pid = (d.partnerId ?? '').trim();
       final isOnline =
-          d.partnerId != null && _onlineUserIds.contains(d.partnerId);
+          pid.isNotEmpty && pid != selfId && _onlineUserIds.contains(pid);
       return d.copyWith(
         presence: isOnline ? UserPresence.online : UserPresence.offline,
         subtitle: isOnline ? 'Online agora' : 'Offline',
@@ -1115,13 +1139,16 @@ class ChatShellController extends ChangeNotifier {
 
   void handleUserPresenceChanged(String uid, bool isOnline) {
     if (_disposed) return;
+    final cleanUid = uid.trim();
+    final selfId = user.id.trim();
+    if (cleanUid.isEmpty || cleanUid == selfId) return;
     if (isOnline) {
-      _onlineUserIds.add(uid);
+      _onlineUserIds.add(cleanUid);
     } else {
-      _onlineUserIds.remove(uid);
+      _onlineUserIds.remove(cleanUid);
     }
     _directs = _directs.map((d) {
-      if (d.partnerId == uid) {
+      if ((d.partnerId ?? '').trim() == cleanUid) {
         return d.copyWith(
           presence: isOnline ? UserPresence.online : UserPresence.offline,
           subtitle: isOnline ? 'Online agora' : 'Offline',
@@ -1131,7 +1158,7 @@ class ChatShellController extends ChangeNotifier {
     }).toList();
     _safeNotify();
     if (isOnline) {
-      refreshPeerE2ee(uid);
+      refreshPeerE2ee(cleanUid);
     }
   }
 

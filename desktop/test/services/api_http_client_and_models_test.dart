@@ -42,7 +42,7 @@ void main() {
         direct.avatarUrl,
         'https://lh3.googleusercontent.com/avatar.jpg',
       );
-      expect(direct.presence, UserPresence.online);
+      expect(direct.presence, UserPresence.offline);
       expect(direct.isE2ee, isFalse);
       expect(direct.unread, 1);
     },

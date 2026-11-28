@@ -56,7 +56,6 @@ class ChatConversation {
   }
 
   factory ChatConversation.fromDirectJson(Map<String, dynamic> json) {
-    final isOnline = json['online'] == true;
     final partnerObj = json['partner'] is Map<String, dynamic>
         ? json['partner'] as Map<String, dynamic>
         : (json['otherUser'] is Map<String, dynamic>
@@ -99,11 +98,11 @@ class ChatConversation {
       preview: preview,
       timestamp: resolvedTime,
       isRoom: false,
-      presence: isOnline ? UserPresence.online : UserPresence.offline,
+      presence: UserPresence.offline,
       avatarUrl: avatar,
-      isE2ee: json['isE2ee'] == true,
+      isE2ee: false,
       unread: (json['unread'] is num) ? (json['unread'] as num).toInt() : 0,
-      subtitle: isOnline ? 'Online agora' : 'Offline',
+      subtitle: 'Offline',
       partnerId: (json['partnerId'] ?? partnerObj?['id'])?.toString(),
     );
   }

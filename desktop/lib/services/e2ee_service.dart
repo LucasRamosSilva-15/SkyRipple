@@ -349,7 +349,9 @@ class E2eeService {
         token: token,
         userId: peerId,
       );
-      if (peerPublicJwk == null) {
+      if (peerPublicJwk == null ||
+          (peerPublicJwk['x']?.toString().trim().isEmpty ?? true) ||
+          (peerPublicJwk['y']?.toString().trim().isEmpty ?? true)) {
         _missingPeerUntil[peerId] = DateTime.now().add(_missingPeerTtl);
         _conversationCache.remove(cacheKey);
         return null;
@@ -370,6 +372,7 @@ class E2eeService {
       _conversationCache[cacheKey] = entry;
       return entry;
     } catch (_) {
+      _conversationCache.remove(cacheKey);
       return null;
     }
   }

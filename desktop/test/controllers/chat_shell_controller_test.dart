@@ -331,4 +331,123 @@ void main() {
     controller.dispose();
     notifications.dispose();
   });
+
+  test(
+    'ChatConversation.fromDirectJson with status active and online true stays offline when absent from onlineUserIds',
+    () async {
+      final parsedDirect = ChatConversation.fromDirectJson({
+        'id': 'd-active',
+        'partnerId': 'u2',
+        'name': 'ArturRodent',
+        'status': 'active',
+        'online': true,
+        'isE2ee': true,
+      });
+      final selfDirect = ChatConversation.fromDirectJson({
+        'id': 'd-self',
+        'partnerId': 'u1',
+        'name': 'Lucas',
+        'status': 'active',
+        'online': true,
+      });
+
+      expect(parsedDirect.presence, UserPresence.offline);
+      expect(parsedDirect.subtitle, 'Offline');
+      expect(parsedDirect.isE2ee, isFalse);
+
+      final chatClient = _StubChatClient(directs: [parsedDirect, selfDirect]);
+      final notifications = NotificationsController(
+        chatClient: chatClient,
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+      final controller = ChatShellController(
+        chatClient: chatClient,
+        realtimeClient: _StubRealtimeClient(),
+        e2eeService: E2eeService(keyStore: MemoryE2eeKeyStore()),
+        notificationsController: notifications,
+        user: testUser,
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+
+      controller.handleOnlineUsers(['u1']);
+      await controller.loadInitialData();
+
+      expect(controller.onlineDirects, isEmpty);
+      expect(controller.directs[0].presence, UserPresence.offline);
+      expect(controller.directs[1].presence, UserPresence.offline);
+
+      controller.dispose();
+      notifications.dispose();
+    },
+  );
+
+  test(
+    'refreshAllDirectsE2ee marks only the single peer with valid publicKey as isE2ee true',
+    () async {
+      final peerE2ee = E2eeService(keyStore: MemoryE2eeKeyStore());
+      final peerIdentity = await peerE2ee.generateIdentity();
+      final e2ee = E2eeService(keyStore: MemoryE2eeKeyStore());
+      final chatClient = _StubChatClient(
+        directs: [
+          ChatConversation.fromDirectJson({
+            'id': 'd1',
+            'partnerId': 'u2',
+            'name': 'carlos.ramos',
+            'isE2ee': true,
+          }),
+          ChatConversation.fromDirectJson({
+            'id': 'd2',
+            'partnerId': 'u3',
+            'name': 'lucas.ramos',
+            'isE2ee': true,
+          }),
+          ChatConversation.fromDirectJson({
+            'id': 'd3',
+            'partnerId': 'u4',
+            'name': 'ArturRodent',
+            'isE2ee': true,
+          }),
+          ChatConversation.fromDirectJson({
+            'id': 'd4',
+            'partnerId': 'u5',
+            'name': 'wssi',
+            'isE2ee': true,
+          }),
+        ],
+        publicKeys: {
+          'u2': null,
+          'u3': peerIdentity.publicJwk,
+          'u4': null,
+          'u5': null,
+        },
+      );
+      final notifications = NotificationsController(
+        chatClient: chatClient,
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+      final controller = ChatShellController(
+        chatClient: chatClient,
+        realtimeClient: _StubRealtimeClient(),
+        e2eeService: e2ee,
+        notificationsController: notifications,
+        user: testUser,
+        apiUrl: 'http://localhost:3000',
+        token: 'tok',
+      );
+
+      await controller.loadInitialData();
+      await controller.refreshAllDirectsE2ee(controller.directs);
+
+      expect(controller.directs[0].isE2ee, isFalse);
+      expect(controller.directs[1].isE2ee, isTrue);
+      expect(controller.directs[2].isE2ee, isFalse);
+      expect(controller.directs[3].isE2ee, isFalse);
+
+      controller.dispose();
+      notifications.dispose();
+    },
+  );
 }
