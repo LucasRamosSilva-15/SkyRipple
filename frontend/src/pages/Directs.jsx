@@ -917,7 +917,7 @@ const Directs = () => {
             }).then((savedMsg) => {
                 if (savedMsg && (savedMsg.id || savedMsg.messageId)) {
                     setMessages(prev => {
-                        const updated = prev.map(m => (m.tempId === tempId || m.messageId === tempId || m.id === tempId) ? { ...m, ...savedMsg, tempId: undefined } : m);
+                        const updated = prev.map(m => (m.tempId === tempId || m.messageId === tempId || m.id === tempId) ? { ...m, ...(cryptoEntry ? { messageId: savedMsg.messageId || savedMsg.id, created_at: savedMsg.created_at || m.created_at } : savedMsg), tempId: undefined } : m);
                         cacheMessages(selectedConv.id, updated.slice(-100));
                         return updated;
                     });
