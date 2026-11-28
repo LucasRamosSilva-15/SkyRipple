@@ -1,16 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 import '../models/user_session.dart';
+import 'api_http_client.dart';
 
-class AuthApiException implements Exception {
-  const AuthApiException(this.message, {this.statusCode});
-
-  final String message;
-  final int? statusCode;
-
-  @override
-  String toString() => message;
-}
+export 'api_http_client.dart' show AuthApiException;
 
 abstract class AuthApiClient {
   Future<AuthResult> login({
@@ -34,7 +26,7 @@ abstract class AuthApiClient {
 
 class HttpAuthApiClient implements AuthApiClient {
   HttpAuthApiClient({HttpClient? httpClient})
-      : _externalClient = httpClient;
+      : _http = ApiHttpClient(httpClient: httpClient);
 
   static const String _supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
@@ -46,7 +38,7 @@ class HttpAuthApiClient implements AuthApiClient {
     defaultValue: 'sb_publishable_bAA4cyt55miKJ3ZGdCd_Sg__FiUEead',
   );
 
-  final HttpClient? _externalClient;
+  final ApiHttpClient _http;
 
   @override
   Future<AuthResult> login({
@@ -174,13 +166,7 @@ class HttpAuthApiClient implements AuthApiClient {
     return SkyRippleUser.fromJson(rawUser);
   }
 
-  String _normalizeBase(String apiUrl) {
-    final trimmed = apiUrl.trim();
-    if (trimmed.endsWith('/')) {
-      return trimmed.substring(0, trimmed.length - 1);
-    }
-    return trimmed;
-  }
+  String _normalizeBase(String apiUrl) => ApiHttpClient.normalizeBase(apiUrl);
 
   AuthResult _parseAuthResult(Map<String, dynamic> data) {
     final token = data['token']?.toString() ?? '';
@@ -201,54 +187,13 @@ class HttpAuthApiClient implements AuthApiClient {
     Map<String, String>? headers,
     String? token,
   }) async {
-    final client = _externalClient ?? HttpClient();
-    client.connectionTimeout = const Duration(seconds: 15);
-    try {
-      final uri = Uri.parse(url);
-      final request = await client.openUrl(method, uri);
-      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (headers != null) {
-        headers.forEach(request.headers.set);
-      }
-      if (token != null && token.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      }
-      if (body != null) {
-        request.add(utf8.encode(jsonEncode(body)));
-      }
-      final response = await request.close();
-      final rawBody = await utf8.decodeStream(response);
-      Map<String, dynamic> parsed = {};
-      if (rawBody.trim().isNotEmpty) {
-        final decoded = jsonDecode(rawBody);
-        if (decoded is Map<String, dynamic>) {
-          parsed = decoded;
-        }
-      }
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return parsed;
-      }
-      final message = parsed['error']?.toString() ??
-          parsed['message']?.toString() ??
-          parsed['msg']?.toString() ??
-          parsed['error_description']?.toString() ??
-          'Erro na requisição (${response.statusCode}).';
-      throw AuthApiException(message, statusCode: response.statusCode);
-    } on AuthApiException {
-      rethrow;
-    } on SocketException {
-      throw const AuthApiException(
-        'Não foi possível conectar ao servidor SkyRipple.',
-      );
-    } on HttpException {
-      throw const AuthApiException('Falha de comunicação HTTP.');
-    } on FormatException {
-      throw const AuthApiException('Resposta inválida do servidor.');
-    } finally {
-      if (_externalClient == null) {
-        client.close();
-      }
-    }
+    final decoded = await _http.request(
+      method: method,
+      url: url,
+      body: body,
+      headers: headers,
+      token: token,
+    );
+    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
   }
 }

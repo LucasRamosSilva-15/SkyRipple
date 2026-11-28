@@ -1,7 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 import '../models/chat_models.dart';
-import 'auth_service.dart';
+import 'api_http_client.dart';
 
 abstract class ChatApiClient {
   Future<List<ChatConversation>> listDirectConversations({
@@ -196,9 +195,10 @@ abstract class ChatApiClient {
 }
 
 class HttpChatApiClient implements ChatApiClient {
-  HttpChatApiClient({HttpClient? httpClient}) : _externalClient = httpClient;
+  HttpChatApiClient({HttpClient? httpClient})
+      : _http = ApiHttpClient(httpClient: httpClient);
 
-  final HttpClient? _externalClient;
+  final ApiHttpClient _http;
 
   @override
   Future<List<ChatConversation>> listDirectConversations({
@@ -751,53 +751,19 @@ class HttpChatApiClient implements ChatApiClient {
     return const MessageHistoryPage(messages: []);
   }
 
-  String _normalize(String apiUrl) {
-    final trimmed = apiUrl.trim();
-    return trimmed.endsWith('/')
-        ? trimmed.substring(0, trimmed.length - 1)
-        : trimmed;
-  }
+  String _normalize(String apiUrl) => ApiHttpClient.normalizeBase(apiUrl);
 
   Future<dynamic> _request({
     required String method,
     required String url,
     required String token,
     Map<String, dynamic>? body,
-  }) async {
-    final client = _externalClient ?? HttpClient();
-    client.connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = await client.openUrl(method, Uri.parse(url));
-      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (token.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      }
-      if (body != null) {
-        request.add(utf8.encode(jsonEncode(body)));
-      }
-      final response = await request.close();
-      final raw = await utf8.decodeStream(response);
-      final dynamic parsed = raw.trim().isNotEmpty ? jsonDecode(raw) : null;
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return parsed;
-      }
-      final msg = parsed is Map<String, dynamic>
-          ? (parsed['error']?.toString() ??
-              parsed['message']?.toString() ??
-              'Erro na requisição (${response.statusCode}).')
-          : 'Erro na requisição (${response.statusCode}).';
-      throw AuthApiException(msg, statusCode: response.statusCode);
-    } on AuthApiException {
-      rethrow;
-    } on SocketException {
-      throw const AuthApiException(
-        'Não foi possível conectar ao servidor SkyRipple.',
-      );
-    } finally {
-      if (_externalClient == null) {
-        client.close();
-      }
-    }
+  }) {
+    return _http.request(
+      method: method,
+      url: url,
+      token: token,
+      body: body,
+    );
   }
 }
