@@ -33,6 +33,7 @@ import {
   decryptIncoming,
   initIdentity
 } from '../services/directCrypto';
+import { isEncryptedContent } from '../utils/e2ee';
 import {
   getMessageDateKey,
   formatMessageDateDivider,
@@ -447,9 +448,41 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     };
   }, [selectedConv, onChatOpenChange]);
 
+  const [e2eeRefreshTick, setE2eeRefreshTick] = useState(0);
+
   useEffect(() => {
-    initIdentity(currentUserId);
+    let cancelled = false;
+    initIdentity(currentUserId).then((id) => {
+      if (!cancelled && id) {
+        setE2eeRefreshTick(t => t + 1);
+      }
+    });
+    return () => { cancelled = true; };
   }, [currentUserId]);
+
+  const selectedPartnerId = selectedConv?.partnerId;
+  const isSelectedPartnerOnline = Boolean(selectedPartnerId && onlineUserIds.has(selectedPartnerId));
+
+  useEffect(() => {
+    let cancelled = false;
+    const convId = selectedConv?.id;
+    if (!convId || !selectedPartnerId || !currentUserId) {
+      setIsE2EEActive(false);
+      return undefined;
+    }
+    getConversationCrypto(currentUserId, selectedPartnerId, { refresh: e2eeRefreshTick > 0 || isSelectedPartnerOnline })
+      .then((entry) => {
+        if (!cancelled && selectedConvRef.current?.id === convId) {
+          setIsE2EEActive(Boolean(entry));
+        }
+      })
+      .catch(() => {
+        if (!cancelled && selectedConvRef.current?.id === convId) {
+          setIsE2EEActive(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [selectedConv?.id, selectedPartnerId, currentUserId, e2eeRefreshTick, isSelectedPartnerOnline]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -631,21 +664,18 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       setRoomOnlineUserIds(new Set(otherUsers.map((u) => String(u.id || u.userId))));
       if (otherUsers.length > 0) {
         setSelectedConv((prev) => (prev ? { ...prev, online: true } : prev));
+        if (partnerId) {
+          getConversationCrypto(currentUserId, partnerId, { refresh: true })
+            .then((entry) => {
+              if (selectedConvRef.current?.id === convId) {
+                setIsE2EEActive(Boolean(entry));
+              }
+            })
+            .catch(() => {});
+        }
       }
     };
     socket.on('roomPresenceUpdated', handlePresenceUpdated);
-
-    getConversationCrypto(currentUserId, partnerId)
-      .then((entry) => {
-        if (selectedConvRef.current?.id === convId) {
-          setIsE2EEActive(Boolean(entry));
-        }
-      })
-      .catch(() => {
-        if (selectedConvRef.current?.id === convId) {
-          setIsE2EEActive(false);
-        }
-      });
 
     apiRequest(`/directs/conversations/${convId}/messages?limit=50`)
       .then(async (response) => {
@@ -682,7 +712,17 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       });
 
     const handleReceiveMessage = async (rawMsg) => {
+      const hasEncrypted = [rawMsg.content, rawMsg.message, rawMsg.text].some(isEncryptedContent);
       const msg = await decryptIncoming(rawMsg, currentUserId, partnerId, convId);
+      if (hasEncrypted && !msg.decryptFailed && partnerId) {
+        getConversationCrypto(currentUserId, partnerId, { refresh: true })
+          .then((entry) => {
+            if (entry && selectedConvRef.current?.id === convId) {
+              setIsE2EEActive(true);
+            }
+          })
+          .catch(() => {});
+      }
       const isMine = checkIsMe(msg);
 
       setMessages((prev) => {

@@ -18,6 +18,7 @@ import { NotificationProvider, useNotifications } from './context/NotificationCo
 import { supabase, syncOAuthUserSession } from './services/supabase';
 import { clearAuthSession } from './services/api';
 import { socket } from './services/socket';
+import { initIdentity, clearCryptoCache } from './services/directCrypto';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
 import { App as CapApp } from '@capacitor/app';
@@ -169,6 +170,18 @@ function AppLayout() {
   }, [navigate]);
 
   useEffect(() => {
+    const publishKey = () => {
+      const id = localStorage.getItem('chat_uniqueUserId');
+      if (id && localStorage.getItem('chat_token')) {
+        initIdentity(id);
+      }
+    };
+    publishKey();
+    window.addEventListener('profileUpdated', publishKey);
+    return () => window.removeEventListener('profileUpdated', publishKey);
+  }, []);
+
+  useEffect(() => {
     if (location.pathname !== '/directs') {
       setIsDirectChatOpen(false);
     }
@@ -196,6 +209,7 @@ function AppLayout() {
           }
         });
         sessionStorage.clear();
+        clearCryptoCache();
         clearAuthSession();
         return;
       }

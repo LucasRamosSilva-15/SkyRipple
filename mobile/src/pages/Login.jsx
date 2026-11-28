@@ -4,6 +4,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../services/api';
 import { socket } from '../services/socket';
 import { supabase, handleGoogleSignIn, syncOAuthUserSession } from '../services/supabase';
+import { initIdentity } from '../services/directCrypto';
 
 export default function MobileLogin() {
   const navigate = useNavigate();
@@ -83,10 +84,13 @@ export default function MobileLogin() {
       }
 
       if (data?.token) {
+        const resolvedUserId = data.user?.id || 'user_' + Date.now();
         setAuthToken(data.token);
         localStorage.setItem('chat_isLoggedIn', 'true');
         localStorage.setItem('chat_displayName', data.user?.name || data.user?.displayName || 'Usuário');
-        localStorage.setItem('chat_uniqueUserId', data.user?.id || 'user_' + Date.now());
+        localStorage.setItem('chat_uniqueUserId', resolvedUserId);
+
+        initIdentity(resolvedUserId);
 
         if (socket) {
           socket.auth = { token: data.token };

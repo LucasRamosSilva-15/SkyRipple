@@ -31,4 +31,8 @@ socket.on('connect', () => {
   } catch (e) {
     console.error("Erro ao recuperar salas salvas");
   }
+
+  import('./directCrypto')
+    .then(({ initIdentity }) => initIdentity(localStorage.getItem('chat_uniqueUserId')))
+    .catch(() => {});
 });
