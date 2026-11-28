@@ -164,8 +164,29 @@ function AppLayout() {
     };
 
     const listenerPromise = setupDeepLinkListener();
+    const stateListenerPromise = CapApp.addListener('appStateChange', ({ isActive }) => {
+      try {
+        if (!isActive) {
+          if (socket?.connected) {
+            socket.disconnect();
+          }
+        } else {
+          const token = localStorage.getItem('chat_token');
+          if (token && socket) {
+            socket.auth = { token };
+            if (!socket.connected) {
+              socket.connect();
+            } else {
+              socket.emit('request_online_users');
+            }
+          }
+        }
+      } catch {}
+    }).catch(() => null);
+
     return () => {
       listenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
+      stateListenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
     };
   }, [navigate]);
 

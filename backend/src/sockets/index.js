@@ -25,9 +25,14 @@ const initSockets = (server) => {
   io.on('connection', (socket) => {
     handleUserConnect(io, socket);
 
-    socket.on('get_online_users', () => {
-      socket.emit('online_users_list', Array.from(globalOnlineUsers.keys()));
-    });
+    const sendOnlineSnapshot = () => {
+      const onlineIds = Array.from(globalOnlineUsers.keys()).map(String);
+      socket.emit('online_users_list', onlineIds);
+      socket.emit('global_presence_updated', { onlineUserIds: onlineIds });
+    };
+
+    socket.on('get_online_users', sendOnlineSnapshot);
+    socket.on('request_online_users', sendOnlineSnapshot);
 
     socket.on('joinRoom', (payload) => {
       handleJoinRoom(io, socket, payload);

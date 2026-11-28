@@ -753,22 +753,23 @@ const Directs = () => {
     useEffect(() => {
         const handleUserPresenceChanged = ({ userId, isOnline }) => {
             if (!userId) return;
+            const uidStr = String(userId);
             setOnlineUserIds(prev => {
                 const next = new Set(prev);
                 if (isOnline) {
-                    next.add(userId);
+                    next.add(uidStr);
                 } else {
-                    next.delete(userId);
+                    next.delete(uidStr);
                 }
                 return next;
             });
 
-            if (userId === currentUserId) return;
+            if (uidStr === String(currentUserId)) return;
 
             setConversations(prev => prev.map(c => {
                 const parts = c.id ? String(c.id).replace('privado-', '').split('-') : [];
-                const partnerFromId = parts.find(p => p !== currentUserId);
-                const isMatch = c.partnerId === userId || partnerFromId === userId || c.username === userId;
+                const partnerFromId = parts.find(p => p !== String(currentUserId));
+                const isMatch = String(c.partnerId) === uidStr || String(partnerFromId) === uidStr || String(c.username) === uidStr;
                 if (isMatch && c.online !== isOnline) {
                     return { ...c, online: isOnline };
                 }
@@ -777,8 +778,8 @@ const Directs = () => {
             setSelectedConv(prev => {
                 if (!prev) return prev;
                 const parts = prev.id ? String(prev.id).replace('privado-', '').split('-') : [];
-                const partnerFromId = parts.find(p => p !== currentUserId);
-                const isMatch = prev.partnerId === userId || partnerFromId === userId || prev.username === userId;
+                const partnerFromId = parts.find(p => p !== String(currentUserId));
+                const isMatch = String(prev.partnerId) === uidStr || String(partnerFromId) === uidStr || String(prev.username) === uidStr;
                 if (isMatch && prev.online !== isOnline) {
                     return { ...prev, online: isOnline };
                 }
@@ -788,63 +789,95 @@ const Directs = () => {
 
         const handleOnlineUsersList = (usersList) => {
             if (!Array.isArray(usersList)) return;
-            const onlineSet = new Set(usersList);
+            const onlineSet = new Set(usersList.map(String));
             setOnlineUserIds(onlineSet);
             setConversations(prev => prev.map(c => {
-                if (c.username === 'suporte' || c.name === 'Suporte SkyRipple') {
-                    return { ...c, online: true };
-                }
                 const parts = c.id ? String(c.id).replace('privado-', '').split('-') : [];
-                const partnerFromId = parts.find(p => p !== currentUserId);
-                const isOnline = (c.partnerId && onlineSet.has(c.partnerId)) ||
-                                 (partnerFromId && onlineSet.has(partnerFromId)) ||
-                                 (c.username && onlineSet.has(c.username));
+                const partnerFromId = parts.find(p => p !== String(currentUserId));
+                const isOnline = (c.partnerId && onlineSet.has(String(c.partnerId))) ||
+                                 (partnerFromId && onlineSet.has(String(partnerFromId))) ||
+                                 (c.username && onlineSet.has(String(c.username)));
                 return { ...c, online: Boolean(isOnline) };
             }));
             setSelectedConv(prev => {
                 if (!prev) return prev;
-                if (prev.username === 'suporte' || prev.name === 'Suporte SkyRipple') {
-                    return { ...prev, online: true };
-                }
                 const parts = prev.id ? String(prev.id).replace('privado-', '').split('-') : [];
-                const partnerFromId = parts.find(p => p !== currentUserId);
-                const isOnline = (prev.partnerId && onlineSet.has(prev.partnerId)) ||
-                                 (partnerFromId && onlineSet.has(partnerFromId)) ||
-                                 (prev.username && onlineSet.has(prev.username));
+                const partnerFromId = parts.find(p => p !== String(currentUserId));
+                const isOnline = (prev.partnerId && onlineSet.has(String(prev.partnerId))) ||
+                                 (partnerFromId && onlineSet.has(String(partnerFromId))) ||
+                                 (prev.username && onlineSet.has(String(prev.username)));
                 return { ...prev, online: Boolean(isOnline) };
             });
         };
 
+        const handleGlobalPresenceUpdated = (payload) => {
+            if (Array.isArray(payload?.onlineUserIds)) {
+                handleOnlineUsersList(payload.onlineUserIds);
+            }
+        };
+
+        const handleUserOnline = (payload) => {
+            if (payload?.userId) {
+                handleUserPresenceChanged({ userId: payload.userId, isOnline: true });
+            }
+        };
+
+        const handleUserOffline = (payload) => {
+            if (payload?.userId) {
+                handleUserPresenceChanged({ userId: payload.userId, isOnline: false });
+            }
+        };
+
+        const handleConnect = () => {
+            socket.emit('request_online_users');
+        };
+
+        const handleDisconnect = () => {
+            setOnlineUserIds(new Set());
+            setConversations(prev => prev.map(c => ({ ...c, online: false })));
+            setSelectedConv(prev => (prev ? { ...prev, online: false } : prev));
+        };
+
         socket.on('user_presence_changed', handleUserPresenceChanged);
         socket.on('online_users_list', handleOnlineUsersList);
+        socket.on('global_presence_updated', handleGlobalPresenceUpdated);
+        socket.on('user_online', handleUserOnline);
+        socket.on('user_offline', handleUserOffline);
+        socket.on('connect', handleConnect);
+        socket.on('disconnect', handleDisconnect);
+        socket.on('connect_error', handleDisconnect);
         socket.emit('get_online_users');
+        socket.emit('request_online_users');
 
         return () => {
             socket.off('user_presence_changed', handleUserPresenceChanged);
             socket.off('online_users_list', handleOnlineUsersList);
+            socket.off('global_presence_updated', handleGlobalPresenceUpdated);
+            socket.off('user_online', handleUserOnline);
+            socket.off('user_offline', handleUserOffline);
+            socket.off('connect', handleConnect);
+            socket.off('disconnect', handleDisconnect);
+            socket.off('connect_error', handleDisconnect);
         };
     }, [currentUserId]);
 
     const isConversationOnline = (conv) => {
         if (!conv) return false;
-        if (conv.username === 'suporte' || conv.name === 'Suporte SkyRipple') {
+        if (selectedConv && String(conv.id) === String(selectedConv.id) && roomOnlineUserIds.size > 0) {
             return true;
         }
-        if (selectedConv && conv.id === selectedConv.id && roomOnlineUserIds.size > 0) {
+        if (conv.partnerId && onlineUserIds.has(String(conv.partnerId))) {
             return true;
         }
-        if (conv.partnerId && onlineUserIds.has(conv.partnerId)) {
-            return true;
-        }
-        if (conv.username && onlineUserIds.has(conv.username)) {
+        if (conv.username && onlineUserIds.has(String(conv.username))) {
             return true;
         }
         const parts = conv.id ? String(conv.id).replace('privado-', '').split('-') : [];
-        const partnerFromId = parts.find(p => p !== currentUserId);
-        if (partnerFromId && onlineUserIds.has(partnerFromId)) {
+        const partnerFromId = parts.find(p => p !== String(currentUserId));
+        if (partnerFromId && onlineUserIds.has(String(partnerFromId))) {
             return true;
         }
-        return Boolean(conv.online);
+        return false;
     };
 
     useEffect(() => {

@@ -76,7 +76,7 @@ class DirectService {
         time: timeFormatted,
         lastMessageAt: refDate,
         createdAt: conv.created_at || conv.createdAt || null,
-        online: partner?.id ? Boolean(global.globalOnlineUsers && global.globalOnlineUsers.has(partner.id)) || partner?.status === 'active' : false,
+        online: Boolean(partner?.id && global.globalOnlineUsers && global.globalOnlineUsers.has(String(partner.id))),
         unread: 0
       };
     });
@@ -115,7 +115,7 @@ class DirectService {
       lastMessage: conv.last_message || 'Conversa iniciada',
       time: 'Agora',
       lastMessageAt: conv.last_message_at || null,
-      online: partner?.status === 'active',
+      online: Boolean(partner?.id && global.globalOnlineUsers && global.globalOnlineUsers.has(String(partner.id))),
       unread: 0
     };
   }
@@ -298,7 +298,7 @@ class DirectService {
         email: u.email,
         avatar: u.profilePhoto || null,
         status: u.status || 'active',
-        isOnline: Boolean(global.globalOnlineUsers && global.globalOnlineUsers.has(u.id))
+        isOnline: Boolean(global.globalOnlineUsers && global.globalOnlineUsers.has(String(u.id)))
       }));
   }
 }

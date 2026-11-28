@@ -190,15 +190,6 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
   const isConversationOnline = (conv) => {
     if (!conv) return false;
-    const nameLower = String(conv.name || '').toLowerCase();
-    const usernameLower = String(conv.username || '').toLowerCase();
-    if (
-      usernameLower === 'suporte' ||
-      nameLower.includes('suporte') ||
-      usernameLower === 'bot'
-    ) {
-      return true;
-    }
 
     if (selectedConv && String(conv.id) === String(selectedConv.id) && roomOnlineUserIds.size > 0) {
       return true;
@@ -215,13 +206,13 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
     if (conv.id) {
       const parts = String(conv.id).replace('privado-', '').split('-');
-      const partnerFromId = parts.find((p) => p && p !== currentUserId && p !== myId);
+      const partnerFromId = parts.find((p) => p && p !== String(currentUserId) && p !== String(myId));
       if (partnerFromId && onlineUserIds.has(String(partnerFromId))) {
         return true;
       }
     }
 
-    return Boolean(conv.online || conv.isOnline);
+    return false;
   };
   const [messages, setMessages] = useState([]);
   const [isE2EEActive, setIsE2EEActive] = useState(true);
@@ -571,13 +562,8 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
       setConversations((prev) =>
         prev.map((c) => {
-          const nameLower = String(c.name || '').toLowerCase();
-          const usernameLower = String(c.username || '').toLowerCase();
-          if (usernameLower === 'suporte' || nameLower.includes('suporte')) {
-            return { ...c, online: true };
-          }
           const parts = c.id ? String(c.id).replace('privado-', '').split('-') : [];
-          const partnerFromId = parts.find((p) => p !== currentUserId && p !== myId);
+          const partnerFromId = parts.find((p) => p !== String(currentUserId) && p !== String(myId));
           const isOnline =
             (c.partnerId && onlineSet.has(String(c.partnerId))) ||
             (partnerFromId && onlineSet.has(String(partnerFromId))) ||
@@ -588,13 +574,8 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
       setSelectedConv((prev) => {
         if (!prev) return prev;
-        const nameLower = String(prev.name || '').toLowerCase();
-        const usernameLower = String(prev.username || '').toLowerCase();
-        if (usernameLower === 'suporte' || nameLower.includes('suporte')) {
-          return { ...prev, online: true };
-        }
         const parts = prev.id ? String(prev.id).replace('privado-', '').split('-') : [];
-        const partnerFromId = parts.find((p) => p !== currentUserId && p !== myId);
+        const partnerFromId = parts.find((p) => p !== String(currentUserId) && p !== String(myId));
         const isOnline =
           (prev.partnerId && onlineSet.has(String(prev.partnerId))) ||
           (partnerFromId && onlineSet.has(String(partnerFromId))) ||
@@ -603,19 +584,54 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       });
     };
 
+    const handleGlobalPresenceUpdated = (payload) => {
+      if (Array.isArray(payload?.onlineUserIds)) {
+        handleOnlineUsersList(payload.onlineUserIds);
+      }
+    };
+
+    const handleUserOnline = (payload) => {
+      if (payload?.userId) {
+        handleUserPresenceChanged({ userId: payload.userId, isOnline: true });
+      }
+    };
+
+    const handleUserOffline = (payload) => {
+      if (payload?.userId) {
+        handleUserPresenceChanged({ userId: payload.userId, isOnline: false });
+      }
+    };
+
     const handleConnect = () => {
-      socket.emit('get_online_users');
+      socket.emit('request_online_users');
+    };
+
+    const handleDisconnect = () => {
+      setOnlineUserIds(new Set());
+      setConversations((prev) => prev.map((c) => ({ ...c, online: false })));
+      setSelectedConv((prev) => (prev ? { ...prev, online: false } : prev));
     };
 
     socket.on('user_presence_changed', handleUserPresenceChanged);
     socket.on('online_users_list', handleOnlineUsersList);
+    socket.on('global_presence_updated', handleGlobalPresenceUpdated);
+    socket.on('user_online', handleUserOnline);
+    socket.on('user_offline', handleUserOffline);
     socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect_error', handleDisconnect);
     socket.emit('get_online_users');
+    socket.emit('request_online_users');
 
     return () => {
       socket.off('user_presence_changed', handleUserPresenceChanged);
       socket.off('online_users_list', handleOnlineUsersList);
+      socket.off('global_presence_updated', handleGlobalPresenceUpdated);
+      socket.off('user_online', handleUserOnline);
+      socket.off('user_offline', handleUserOffline);
       socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect_error', handleDisconnect);
     };
   }, [currentUserId, myId]);
 
@@ -897,7 +913,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
         partnerId: conv?.partnerId || user.id,
         name: conv?.name || user.name || user.email?.split('@')[0] || 'Contato',
         avatar: conv?.avatar || user.avatar,
-        online: conv?.online !== undefined ? conv.online : user.isOnline,
+        online: onlineUserIds.has(String(conv?.partnerId || user.id)),
         lastMessage: conv?.lastMessage || 'Conversa iniciada',
         time: conv?.time || 'Agora'
       };
