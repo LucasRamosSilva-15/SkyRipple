@@ -486,26 +486,12 @@ const Directs = () => {
         setE2eeInfo({ active: false, safety: null });
         const peerId = peerIdOf(selectedConv);
         if (!selectedConv?.id || String(selectedConv.id).startsWith('privado-') || !peerId || !currentUserId) return undefined;
-        const check = (refresh) => getConversationCrypto(currentUserId, peerId, { refresh }).then(entry => {
-            if (cancelled) return false;
-            setE2eeInfo(entry ? { active: true, safety: entry.safety } : { active: false, safety: null });
-            return Boolean(entry);
+        getConversationCrypto(currentUserId, peerId).then(entry => {
+            if (!cancelled) setE2eeInfo(entry ? { active: true, safety: entry.safety } : { active: false, safety: null });
         }).catch(() => {
             if (!cancelled) setE2eeInfo({ active: false, safety: null });
-            return false;
         });
-        // Se o contato ainda não publicou a chave, tenta de novo (ele pode ter acabado de entrar)
-        let timer = null;
-        let attempts = 0;
-        check(false).then(ok => {
-            if (ok || cancelled) return;
-            timer = setInterval(async () => {
-                attempts += 1;
-                const done = await check(true);
-                if (done || cancelled || attempts >= 12) clearInterval(timer);
-            }, 8000);
-        });
-        return () => { cancelled = true; if (timer) clearInterval(timer); };
+        return () => { cancelled = true; };
     }, [selectedConv?.id, selectedConv?.partnerId, currentUserId]);
 
     useEffect(() => {
@@ -930,15 +916,8 @@ const Directs = () => {
                     : { content: textToSend, imageUrl: imageToSend, attachment: attachmentToSend || undefined })
             }).then((savedMsg) => {
                 if (savedMsg && (savedMsg.id || savedMsg.messageId)) {
-                    // Em conversa cifrada o servidor devolve o envelope "e2ee:v1:..." no texto:
-                    // mantemos o conteúdo em claro local e só absorvemos os metadados (id, data...).
-                    let serverFields = savedMsg;
-                    if (cryptoEntry) {
-                        const { text: _t, content: _c, message: _m, image: _i, image_url: _iu, attachment: _a, ...meta } = savedMsg;
-                        serverFields = { ...meta, encrypted: true };
-                    }
                     setMessages(prev => {
-                        const updated = prev.map(m => (m.tempId === tempId || m.messageId === tempId || m.id === tempId) ? { ...m, ...serverFields, tempId: undefined } : m);
+                        const updated = prev.map(m => (m.tempId === tempId || m.messageId === tempId || m.id === tempId) ? { ...m, ...savedMsg, tempId: undefined } : m);
                         cacheMessages(selectedConv.id, updated.slice(-100));
                         return updated;
                     });
