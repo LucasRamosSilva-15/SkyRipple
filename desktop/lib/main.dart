@@ -105,6 +105,11 @@ class _SkyRippleAppState extends State<SkyRippleApp> {
                       ),
                       onProfileSaved: _sessionController.handleProfileSaved,
                       onSignOut: _sessionController.signOut,
+                      notificationSoundEnabled: prefs.notificationSoundEnabled,
+                      onToggleNotificationSound: (enabled) =>
+                          _sessionController.updatePreferences(
+                        prefs.copyWith(notificationSoundEnabled: enabled),
+                      ),
                     )
                   : AuthScreen(
                       authClient: _sessionController.authClient,

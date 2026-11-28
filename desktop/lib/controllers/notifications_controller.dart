@@ -5,6 +5,8 @@ import '../services/chat_service.dart';
 
 enum NotificationTargetKind { direct, room }
 
+enum NotificationFilterTab { all, unread, system }
+
 class NotificationTarget {
   const NotificationTarget({
     required this.kind,
@@ -29,10 +31,50 @@ class NotificationsController extends ChangeNotifier {
   List<AppNotification> _items = const [];
   bool _isLoading = false;
   bool _disposed = false;
+  NotificationFilterTab _filterTab = NotificationFilterTab.all;
+  bool _soundEnabled = true;
 
   List<AppNotification> get items => _items;
   bool get isLoading => _isLoading;
   int get unreadCount => _items.where((n) => !n.read).length;
+  int get systemCount => _items.where((n) => n.isSystem).length;
+  NotificationFilterTab get filterTab => _filterTab;
+  bool get soundEnabled => _soundEnabled;
+
+  List<AppNotification> get filteredItems {
+    switch (_filterTab) {
+      case NotificationFilterTab.all:
+        return _items;
+      case NotificationFilterTab.unread:
+        return _items.where((n) => !n.read).toList();
+      case NotificationFilterTab.system:
+        return _items.where((n) => n.isSystem).toList();
+    }
+  }
+
+  void setFilterTab(NotificationFilterTab tab) {
+    if (_filterTab == tab) return;
+    _filterTab = tab;
+    _safeNotify();
+  }
+
+  void setSoundEnabled(bool value) {
+    if (_soundEnabled == value) return;
+    _soundEnabled = value;
+    _safeNotify();
+  }
+
+  void toggleSound() {
+    _soundEnabled = !_soundEnabled;
+    _safeNotify();
+  }
+
+  void removeItem(AppNotification notification) {
+    _items = List.unmodifiable(
+      _items.where((n) => n.id != notification.id).toList(),
+    );
+    _safeNotify();
+  }
 
   void _safeNotify() {
     if (!_disposed) {

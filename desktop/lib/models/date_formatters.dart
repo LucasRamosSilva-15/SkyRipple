@@ -138,3 +138,25 @@ String formatConversationRosterTimestamp(
   final shortYear = (dt.year % 100).toString().padLeft(2, '0');
   return '${_twoDigits(dt.day)}/${_twoDigits(dt.month)}/$shortYear';
 }
+
+String formatRelativeTime(DateTime? dt, {DateTime? now}) {
+  if (dt == null) return '';
+  final ref = now ?? DateTime.now();
+  final diff = ref.difference(dt);
+  if (diff.inSeconds < 60) {
+    return 'Agora';
+  }
+  if (diff.inMinutes < 60) {
+    return 'Há ${diff.inMinutes} min';
+  }
+  if (diff.inHours < 24) {
+    return 'Há ${diff.inHours} h';
+  }
+  if (diff.inDays == 1) {
+    return 'Ontem';
+  }
+  if (diff.inDays < 7) {
+    return 'Há ${diff.inDays} d';
+  }
+  return '${_twoDigits(dt.day)}/${_twoDigits(dt.month)}';
+}

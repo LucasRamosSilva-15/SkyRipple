@@ -43,6 +43,8 @@ class MainShellScreen extends StatefulWidget {
     required this.onAccentChanged,
     required this.onSignOut,
     this.initialPresence = UserPresence.online,
+    this.notificationSoundEnabled = true,
+    this.onToggleNotificationSound,
     this.initialBio = 'Construindo ideias para conectar pessoas',
     required this.onPresenceChanged,
     this.onProfileSaved,
@@ -61,6 +63,8 @@ class MainShellScreen extends StatefulWidget {
   final ValueChanged<SkyRippleAccent> onAccentChanged;
   final VoidCallback onSignOut;
   final UserPresence initialPresence;
+  final bool notificationSoundEnabled;
+  final ValueChanged<bool>? onToggleNotificationSound;
   final String initialBio;
   final ValueChanged<UserPresence> onPresenceChanged;
   final Future<void> Function({
@@ -159,13 +163,26 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Future<void> _openNotificationsDialog() async {
+    _notificationsController.setSoundEnabled(widget.notificationSoundEnabled);
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => ListenableBuilder(
         listenable: _notificationsController,
         builder: (_, _) => NotificationsDialog(
           getNotifications: () => _notificationsController.items,
+          filterTab: _notificationsController.filterTab,
+          onFilterChanged: _notificationsController.setFilterTab,
+          soundEnabled: _notificationsController.soundEnabled,
+          onToggleSound: () {
+            _notificationsController.toggleSound();
+            widget.onToggleNotificationSound?.call(
+              _notificationsController.soundEnabled,
+            );
+          },
           onMarkAllRead: _notificationsController.markAllRead,
+          onMarkRead: _notificationsController.markRead,
+          onDeleteItem: (item) async =>
+              _notificationsController.removeItem(item),
           onClearAll: _notificationsController.clearAll,
           onTapItem: (item) async {
             await _notificationsController.markRead(item);

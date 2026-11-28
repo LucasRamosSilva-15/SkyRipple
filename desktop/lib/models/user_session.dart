@@ -95,6 +95,7 @@ class DesktopPreferences {
     this.presence = UserPresence.online,
     this.apiUrl = defaultApiUrl,
     this.bio = defaultBio,
+    this.notificationSoundEnabled = true,
   });
 
   static const String defaultApiUrl = String.fromEnvironment(
@@ -108,6 +109,7 @@ class DesktopPreferences {
   final UserPresence presence;
   final String apiUrl;
   final String bio;
+  final bool notificationSoundEnabled;
 
   DesktopPreferences copyWith({
     bool? isDark,
@@ -115,6 +117,7 @@ class DesktopPreferences {
     UserPresence? presence,
     String? apiUrl,
     String? bio,
+    bool? notificationSoundEnabled,
   }) {
     return DesktopPreferences(
       isDark: isDark ?? this.isDark,
@@ -122,6 +125,8 @@ class DesktopPreferences {
       presence: presence ?? this.presence,
       apiUrl: apiUrl ?? this.apiUrl,
       bio: bio ?? this.bio,
+      notificationSoundEnabled:
+          notificationSoundEnabled ?? this.notificationSoundEnabled,
     );
   }
 
@@ -143,6 +148,7 @@ class DesktopPreferences {
           ? json['apiUrl'].toString().trim()
           : defaultApiUrl,
       bio: (rawBio != null && rawBio.isNotEmpty) ? rawBio : defaultBio,
+      notificationSoundEnabled: json['notificationSoundEnabled'] != false,
     );
   }
 
@@ -153,6 +159,7 @@ class DesktopPreferences {
       'presence': presence.name,
       'apiUrl': apiUrl,
       'bio': bio,
+      'notificationSoundEnabled': notificationSoundEnabled,
     };
   }
 }

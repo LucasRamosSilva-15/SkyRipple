@@ -111,4 +111,64 @@ void main() {
 
     controller.dispose();
   });
+
+  test('filters by Todas, Não Lidas, and Sistema and toggles sound preference',
+      () async {
+    final client = _StubNotificationsChatClient();
+    final controller = NotificationsController(
+      chatClient: client,
+      apiUrl: 'http://localhost:3000',
+      token: 'tok',
+    );
+
+    controller.handleIncomingNotification({
+      'id': 'n-msg',
+      'type': 'message',
+      'title': 'Mensagem direta',
+      'content': 'Oi!',
+      'read': false,
+    });
+    controller.handleIncomingNotification({
+      'id': 'n-sys',
+      'type': 'system',
+      'title': 'Atualização do sistema',
+      'content': 'Versão nova disponível',
+      'read': true,
+    });
+    controller.handleIncomingNotification({
+      'id': 'n-info',
+      'type': 'info',
+      'title': 'Aviso',
+      'content': 'Manutenção programada',
+      'read': false,
+    });
+
+    expect(controller.items.length, 3);
+    expect(controller.unreadCount, 2);
+    expect(controller.systemCount, 2);
+    expect(controller.filteredItems.length, 3);
+
+    controller.setFilterTab(NotificationFilterTab.unread);
+    expect(controller.filteredItems.map((e) => e.id).toList(), [
+      'n-info',
+      'n-msg',
+    ]);
+
+    controller.setFilterTab(NotificationFilterTab.system);
+    expect(controller.filteredItems.map((e) => e.id).toList(), [
+      'n-info',
+      'n-sys',
+    ]);
+
+    controller.setFilterTab(NotificationFilterTab.all);
+    expect(controller.filteredItems.length, 3);
+
+    expect(controller.soundEnabled, isTrue);
+    controller.toggleSound();
+    expect(controller.soundEnabled, isFalse);
+    controller.setSoundEnabled(true);
+    expect(controller.soundEnabled, isTrue);
+
+    controller.dispose();
+  });
 }

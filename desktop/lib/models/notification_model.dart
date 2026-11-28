@@ -19,6 +19,16 @@ class AppNotification {
   final String? link;
   final DateTime? createdAt;
 
+  bool get isRead => read;
+
+  bool get isSystem =>
+      type == 'system' ||
+      type == 'announcement' ||
+      type == 'info' ||
+      type == 'update';
+
+  String get relativeTime => formatRelativeTime(createdAt);
+
   String get formattedTime {
     if (createdAt == null) return '';
     return formatMessageFullDateTime(createdAt, '');
