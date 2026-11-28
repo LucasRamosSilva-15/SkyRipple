@@ -16,9 +16,43 @@ import 'package:skyripple_desktop/widgets/chat_bubble.dart';
 import 'package:skyripple_desktop/widgets/user_avatar.dart';
 
 class _FakeAuthClient implements AuthApiClient {
-  _FakeAuthClient({this.failLogin = false});
+  _FakeAuthClient({
+    this.failLogin = false,
+    this.googleHasPassword = true,
+  });
 
   final bool failLogin;
+  final bool googleHasPassword;
+  String? savedOAuthPassword;
+
+  @override
+  Future<AuthResult> signInWithGoogle({required String apiUrl}) async {
+    return AuthResult(
+      token: 'jwt-google-token',
+      hasPassword: googleHasPassword,
+      user: SkyRippleUser(
+        id: '1',
+        name: 'Lucas Google',
+        email: 'lucas.google@example.com',
+        hasPassword: googleHasPassword,
+      ),
+    );
+  }
+
+  @override
+  Future<SkyRippleUser> setPassword({
+    required String apiUrl,
+    required String token,
+    required String password,
+  }) async {
+    savedOAuthPassword = password;
+    return const SkyRippleUser(
+      id: '1',
+      name: 'Lucas Google',
+      email: 'lucas.google@example.com',
+      hasPassword: true,
+    );
+  }
 
   @override
   Future<SkyRippleUser> fetchMe({
@@ -1418,6 +1452,66 @@ void main() {
       await tester.tap(find.text('Confirmar exclusão'));
       await tester.pumpAndSettle();
       expect(chatClient.deletedRoomId, 'r1');
+    },
+  );
+
+  testWidgets(
+    'Google login with hasPassword true enters MainShellScreen directly',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        SkyRippleApp(
+          authClient: _FakeAuthClient(googleHasPassword: true),
+          chatClient: _FakeChatClient(),
+          realtimeClient: NoopRealtimeClient(),
+          sessionStorage: MemorySessionStorage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Continuar com a Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Conversas'), findsOneWidget);
+      expect(find.text('Definir senha da conta'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Google login with hasPassword false shows set-password step and enters MainShellScreen after saving',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final authClient = _FakeAuthClient(googleHasPassword: false);
+
+      await tester.pumpWidget(
+        SkyRippleApp(
+          authClient: authClient,
+          chatClient: _FakeChatClient(),
+          realtimeClient: NoopRealtimeClient(),
+          sessionStorage: MemorySessionStorage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Continuar com a Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Definir senha da conta'), findsOneWidget);
+      expect(find.text('lucas.google@example.com'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'SenhaForte#2026');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar Senha e Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(authClient.savedOAuthPassword, 'SenhaForte#2026');
+      expect(find.text('Conversas'), findsOneWidget);
     },
   );
 }

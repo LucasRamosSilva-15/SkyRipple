@@ -7,12 +7,14 @@ class SkyRippleUser {
     required this.name,
     required this.email,
     this.avatarUrl,
+    this.hasPassword = true,
   });
 
   final String id;
   final String name;
   final String email;
   final String? avatarUrl;
+  final bool hasPassword;
 
   factory SkyRippleUser.fromJson(Map<String, dynamic> json) {
     final metadata = json['user_metadata'] is Map<String, dynamic>
@@ -44,6 +46,7 @@ class SkyRippleUser {
           .toString(),
       email: (json['email'] ?? '').toString(),
       avatarUrl: resolvedAvatar,
+      hasPassword: json['hasPassword'] != false,
     );
   }
 
@@ -51,12 +54,14 @@ class SkyRippleUser {
     String? name,
     String? email,
     String? avatarUrl,
+    bool? hasPassword,
   }) {
     return SkyRippleUser(
       id: id,
       name: name ?? this.name,
       email: email ?? this.email,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      hasPassword: hasPassword ?? this.hasPassword,
     );
   }
 
@@ -66,18 +71,21 @@ class SkyRippleUser {
       'name': name,
       'email': email,
       if (avatarUrl != null) 'avatar_url': avatarUrl,
+      'hasPassword': hasPassword,
     };
   }
 }
 
 class AuthResult {
-  const AuthResult({
+  AuthResult({
     required this.user,
     required this.token,
-  });
+    bool? hasPassword,
+  }) : hasPassword = hasPassword ?? user.hasPassword;
 
   final SkyRippleUser user;
   final String token;
+  final bool hasPassword;
 }
 
 class DesktopPreferences {

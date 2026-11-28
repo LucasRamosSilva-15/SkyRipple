@@ -31,18 +31,112 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isRegister = false;
   bool _keepSession = true;
   bool _loading = false;
+  bool _googleLoading = false;
   String? _errorMessage;
+  AuthResult? _pendingOAuthResult;
+  String _oauthPasswordDraft = '';
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _oauthPasswordController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _oauthPasswordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_loading || _googleLoading) return;
+    setState(() {
+      _googleLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final result = await widget.authClient.signInWithGoogle(
+        apiUrl: widget.apiUrl,
+      );
+      if (!mounted) return;
+      if (result.hasPassword) {
+        widget.onAuthenticated(result, _keepSession);
+      } else {
+        _oauthPasswordController.clear();
+        setState(() {
+          _pendingOAuthResult = result;
+          _oauthPasswordDraft = '';
+        });
+      }
+    } on AuthApiException catch (err) {
+      if (!mounted) return;
+      setState(() => _errorMessage = err.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _errorMessage = 'Não foi possível concluir o login com Google.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _googleLoading = false);
+      }
+    }
+  }
+
+  Future<void> _submitOAuthPassword() async {
+    final pending = _pendingOAuthResult;
+    if (pending == null || _loading) return;
+    final password = _oauthPasswordController.text.trim();
+    if (password.length < 6) {
+      setState(
+        () => _errorMessage = 'A senha deve ter pelo menos 6 caracteres.',
+      );
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      final updatedUser = await widget.authClient.setPassword(
+        apiUrl: widget.apiUrl,
+        token: pending.token,
+        password: password,
+      );
+      if (!mounted) return;
+      widget.onAuthenticated(
+        AuthResult(
+          user: updatedUser,
+          token: pending.token,
+          hasPassword: true,
+        ),
+        _keepSession,
+      );
+    } on AuthApiException catch (err) {
+      if (!mounted) return;
+      setState(() => _errorMessage = err.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _errorMessage = 'Não foi possível salvar a senha.');
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  int _passwordStrengthScore(String value) {
+    if (value.isEmpty) return 0;
+    var score = 1;
+    if (value.length >= 6) score++;
+    if (value.length >= 8 && RegExp(r'[A-Z]').hasMatch(value)) score++;
+    if (RegExp(r'[0-9]').hasMatch(value) &&
+        RegExp(r'[^A-Za-z0-9]').hasMatch(value)) {
+      score++;
+    }
+    return score.clamp(1, 4);
   }
 
   Future<void> _submit() async {
@@ -129,6 +223,195 @@ class _AuthScreenState extends State<AuthScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_pendingOAuthResult != null) ...[
+                      Text(
+                        'Definir senha da conta',
+                        style: TextStyle(
+                          color: theme.textPrimary,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Sua conta Google foi vinculada. Crie uma senha para entrar também por e-mail.',
+                        style: TextStyle(
+                          color: theme.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.wellTop,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: theme.wellBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            const GoogleLogoIcon(size: 16),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _pendingOAuthResult!.user.email,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: theme.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (_errorMessage != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.busyRed.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: theme.busyRed.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: 16,
+                                color: theme.busyRed,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: theme.busyRed,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      _FieldLabel(label: 'Nova senha', theme: theme),
+                      const SizedBox(height: 6),
+                      WellInput(
+                        controller: _oauthPasswordController,
+                        hintText: 'Mínimo de 6 caracteres',
+                        leadingIcon: Icons.lock_outline_rounded,
+                        obscureText: true,
+                        enableObscureToggle: true,
+                        onChanged: (v) =>
+                            setState(() => _oauthPasswordDraft = v),
+                        onSubmitted: (_) =>
+                            _loading ? null : _submitOAuthPassword(),
+                      ),
+                      const SizedBox(height: 10),
+                      Builder(
+                        builder: (context) {
+                          final score = _passwordStrengthScore(
+                            _oauthPasswordDraft,
+                          );
+                          final Color barColor;
+                          final String label;
+                          if (score <= 1) {
+                            barColor = theme.busyRed;
+                            label = _oauthPasswordDraft.isEmpty
+                                ? 'Digite uma senha'
+                                : 'Fraca';
+                          } else if (score == 2) {
+                            barColor = theme.awayAmber;
+                            label = 'Média';
+                          } else if (score == 3) {
+                            barColor = theme.palette.main;
+                            label = 'Boa';
+                          } else {
+                            barColor = theme.onlineGreen;
+                            label = 'Forte';
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  for (var i = 0; i < 4; i++) ...[
+                                    Expanded(
+                                      child: Container(
+                                        height: 5,
+                                        decoration: BoxDecoration(
+                                          color: i < score
+                                              ? barColor
+                                              : theme.borderSubtle,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                      ),
+                                    ),
+                                    if (i < 3) const SizedBox(width: 6),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Força da senha: $label',
+                                style: TextStyle(
+                                  color: score == 0
+                                      ? theme.textMuted
+                                      : barColor,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      AeroButton(
+                        label: _loading
+                            ? 'Salvando...'
+                            : 'Salvar Senha e Continuar',
+                        expanded: true,
+                        onPressed: _loading ? null : _submitOAuthPassword,
+                      ),
+                      const SizedBox(height: 10),
+                      Center(
+                        child: TextButton(
+                          onPressed: _loading
+                              ? null
+                              : () => setState(() {
+                                    _pendingOAuthResult = null;
+                                    _errorMessage = null;
+                                    _oauthPasswordDraft = '';
+                                    _oauthPasswordController.clear();
+                                  }),
+                          child: Text(
+                            'Voltar para o login',
+                            style: TextStyle(
+                              color: theme.textMuted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
                     Text(
                       _isRegister ? 'Criar sua conta' : 'Bem-vindo de volta',
                       style: TextStyle(
@@ -298,16 +581,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 16),
                     AeroButton(
-                      label: 'Continuar com a Google',
+                      label: _googleLoading
+                          ? 'Conectando com Google...'
+                          : 'Continuar com a Google',
                       variant: AeroButtonVariant.secondary,
                       expanded: true,
                       leading: const GoogleLogoIcon(size: 17),
-                      onPressed: _loading
-                          ? null
-                          : () => setState(
-                                () => _errorMessage =
-                                    'Autenticação com Google disponível em breve neste cliente.',
-                              ),
+                      onPressed:
+                          (_loading || _googleLoading) ? null : _signInWithGoogle,
                     ),
                     const SizedBox(height: 20),
                     SizedBox(
@@ -417,6 +698,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ],
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),
