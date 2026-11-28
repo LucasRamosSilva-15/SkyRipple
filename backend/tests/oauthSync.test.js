@@ -38,6 +38,7 @@ describe('OAuth Synchronization Tests (/auth/oauth-sync)', () => {
     expect(res.body.user.email).toBe(payload.email);
     expect(res.body.user.name).toBe(payload.name);
     expect(res.body.user.profilePhoto).toBe(payload.avatar_url);
+    expect(res.body.user.hasPassword).toBe(false);
 
     const userInDb = await User.findOne({ where: { email: payload.email } });
     expect(userInDb).not.toBeNull();
@@ -104,5 +105,57 @@ describe('OAuth Synchronization Tests (/auth/oauth-sync)', () => {
 
     expect(res.status).not.toBe(500);
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('8. Deve definir senha via POST /api/auth/set-password, atualizar hasPassword para true e permitir login tradicional', async () => {
+    const unauth = await request(app)
+      .post('/api/auth/set-password')
+      .send({ password: 'SenhaForte#2026' });
+    expect(unauth.status).toBe(401);
+
+    const syncRes = await request(app)
+      .post('/api/auth/oauth-sync')
+      .send({ email: 'oauth.setpass@example.com', name: 'OAuth SetPass' });
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.body.user.hasPassword).toBe(false);
+    const token = syncRes.body.token;
+
+    const weakRes = await request(app)
+      .post('/api/auth/set-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ password: '123' });
+    expect(weakRes.status).toBe(400);
+
+    const setRes = await request(app)
+      .post('/api/auth/set-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ password: 'SenhaForte#2026' });
+    expect(setRes.status).toBe(200);
+    expect(setRes.body.user.hasPassword).toBe(true);
+
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.hasPassword).toBe(true);
+
+    const resyncRes = await request(app)
+      .post('/api/auth/oauth-sync')
+      .send({ email: 'oauth.setpass@example.com' });
+    expect(resyncRes.status).toBe(200);
+    expect(resyncRes.body.user.hasPassword).toBe(true);
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'oauth.setpass@example.com', password: 'SenhaForte#2026' });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body).toHaveProperty('token');
+    expect(loginRes.body.user.hasPassword).toBe(true);
+
+    const overwriteWithoutCurrent = await request(app)
+      .post('/api/auth/set-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ password: 'OutraSenha#2026' });
+    expect(overwriteWithoutCurrent.status).toBe(400);
   });
 });

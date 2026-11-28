@@ -107,7 +107,10 @@ export default function AuthCallback() {
             localStorage.getItem('chat_token') &&
             localStorage.getItem('chat_isLoggedIn') === 'true'
           ) {
-            navigate('/rooms', { replace: true });
+            const target = synced.user?.hasPassword === false || localStorage.getItem('chat_needsPassword') === 'true'
+              ? '/set-password'
+              : '/rooms';
+            navigate(target, { replace: true });
           } else {
             navigate('/login', { replace: true });
           }

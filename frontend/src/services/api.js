@@ -24,6 +24,7 @@ const AUTH_SESSION_KEYS = [
     'chat_role',
     'chat_email',
     'chat_notifications',
+    'chat_needsPassword',
     'user'
 ];
 

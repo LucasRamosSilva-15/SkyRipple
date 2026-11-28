@@ -25,6 +25,7 @@ import ButtonsTest from './pages/ButtonsTest';
 import Favorites from './pages/Favorites';
 import Directs from './pages/Directs';
 import AuthCallback from './pages/AuthCallback';
+import SetPassword from './pages/SetPassword';
 import { NotificationProvider } from './context/NotificationContext';
 import NotificationToastContainer from './components/NotificationToastContainer';
 
@@ -84,6 +85,15 @@ function App() {
         if (!hasToken) {
           try {
             synced = await syncOAuthUserSession(session);
+            if (
+              !isMobile &&
+              synced?.token &&
+              synced.user?.hasPassword === false &&
+              window.location.pathname !== '/set-password'
+            ) {
+              window.location.replace('/set-password');
+              return;
+            }
           } catch (err) {
             console.error('Falha ao sincronizar OAuth com o backend:', err);
           }
@@ -136,6 +146,7 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/set-password" element={<PrivateRoute><SetPassword /></PrivateRoute>} />
           <Route path="/about" element={<About />} />
           <Route path="/rooms" element={<PrivateRoute><Rooms /></PrivateRoute>} />
           <Route path="/chat" element={<PrivateRoute><Chat /></PrivateRoute>} />

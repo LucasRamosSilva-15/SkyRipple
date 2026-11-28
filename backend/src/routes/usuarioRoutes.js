@@ -187,6 +187,43 @@ router.post('/oauth-sync', authLimiter, UsuarioController.oauthSync);
 
 /**
  * @swagger
+ * /auth/set-password:
+ *   post:
+ *     summary: Definir senha local para conta autenticada via OAuth (ou alterar senha existente)
+ *     description: Permite que usuários autenticados via Google OAuth (sem senha local) definam uma senha com hash Argon2id. Caso o usuário já possua senha, exige currentPassword.
+ *     tags: [Auth]
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [password]
+ *             properties:
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 example: NovaSenhaForte#2026
+ *               currentPassword:
+ *                 type: string
+ *                 format: password
+ *                 description: Obrigatória apenas se a conta já possuir senha cadastrada
+ *     responses:
+ *       200:
+ *         description: Senha definida com sucesso
+ *       400:
+ *         description: Senha inválida ou senha atual ausente
+ *       401:
+ *         description: Não autorizado ou senha atual incorreta
+ *       404:
+ *         description: Usuário não encontrado
+ */
+router.post('/set-password', authMiddleware, UsuarioController.setPassword);
+
+/**
+ * @swagger
  * /auth/me:
  *   get:
  *     summary: Obter dados do usuário autenticado

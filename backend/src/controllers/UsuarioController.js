@@ -78,6 +78,19 @@ class UsuarioController {
       return handleError(res, error);
     }
   }
+
+  async setPassword(req, res) {
+    try {
+      const { password, currentPassword } = req.body || {};
+      const user = await UserService.setPassword(req.userId, password, currentPassword);
+      return res.status(200).json({
+        message: 'Senha definida com sucesso.',
+        user: toPublicUser(user)
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
 }
 
 module.exports = new UsuarioController();

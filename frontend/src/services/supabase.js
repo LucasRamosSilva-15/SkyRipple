@@ -40,6 +40,14 @@ export const syncOAuthUserSession = async (session) => {
     localStorage.setItem('chat_isLoggedIn', 'true');
     localStorage.setItem('chat_displayName', data.user?.displayName || data.user?.name || name);
     localStorage.setItem('chat_uniqueUserId', data.user?.id || user.id);
+    if (email) {
+      localStorage.setItem('chat_email', email);
+    }
+    if (data.user?.hasPassword === false) {
+      localStorage.setItem('chat_needsPassword', 'true');
+    } else {
+      localStorage.removeItem('chat_needsPassword');
+    }
     if (data.user?.profilePhoto || avatar_url) {
       localStorage.setItem('chat_profilePhoto', data.user?.profilePhoto || avatar_url);
     }

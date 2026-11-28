@@ -34,6 +34,10 @@ const PrivateRoute = ({ children }) => {
         return <Navigate to="/login" state={{ from: location, sessionExpired: true }} replace />;
     }
 
+    if (localStorage.getItem('chat_needsPassword') === 'true' && location.pathname !== '/set-password') {
+        return <Navigate to="/set-password" replace />;
+    }
+
     return children;
 };
 

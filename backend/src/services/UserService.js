@@ -138,7 +138,8 @@ class UserService {
       user: {
         id: user.id,
         email: user.email,
-        displayName: user.displayName
+        displayName: user.displayName,
+        hasPassword: Boolean(user.password)
       },
       token
     };
@@ -235,10 +236,50 @@ class UserService {
         email: user.email,
         displayName: user.displayName,
         profilePhoto: user.profilePhoto,
-        role: user.role
+        role: user.role,
+        hasPassword: Boolean(user.password)
       },
       token
     };
+  }
+
+  async setPassword(userId, newPassword, currentPassword = null) {
+    if (!userId) {
+      throw new Error('Usuário não autenticado.');
+    }
+
+    const policy = validatePasswordPolicy(newPassword);
+    if (!policy.isValid) {
+      throw new Error(policy.message);
+    }
+
+    const user = await UserRepository.findById(userId);
+    if (!user) {
+      throw new Error('Usuário não encontrado.');
+    }
+
+    if (user.password) {
+      if (!currentPassword) {
+        throw new Error('Senha atual é obrigatória para alterar a senha existente.');
+      }
+      const { isValid } = await verifyPassword(user.password, currentPassword);
+      if (!isValid) {
+        throw new Error('Credenciais inválidas.');
+      }
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    const updatedUser = await user.update({ password: hashedPassword });
+
+    logSecurityEvent({
+      eventType: 'AUTH_SET_PASSWORD_SUCCESS',
+      level: 'INFO',
+      actor: { id: user.id, email: user.email },
+      action: 'set_password',
+      status: 'SUCCESS'
+    });
+
+    return updatedUser;
   }
 }
 
