@@ -85,10 +85,12 @@ const Navbar = () => {
 
         loadProfile();
         window.addEventListener('profileUpdated', loadProfile);
+        window.addEventListener('sessionExpired', loadProfile);
         window.addEventListener('themeUpdated', syncTheme);
 
         return () => {
             window.removeEventListener('profileUpdated', loadProfile);
+            window.removeEventListener('sessionExpired', loadProfile);
             window.removeEventListener('themeUpdated', syncTheme);
         };
     }, []);

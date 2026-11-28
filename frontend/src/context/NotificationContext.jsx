@@ -148,11 +148,19 @@ export const NotificationProvider = ({ children }) => {
             }
         };
 
+        const handleSessionExpired = () => {
+            setNotifications([]);
+            setToasts([]);
+            localStorage.removeItem(STORAGE_KEY);
+        };
+
         window.addEventListener('profileUpdated', handleAuthOrProfileChange);
+        window.addEventListener('sessionExpired', handleSessionExpired);
         window.addEventListener('storage', handleStorage);
 
         return () => {
             window.removeEventListener('profileUpdated', handleAuthOrProfileChange);
+            window.removeEventListener('sessionExpired', handleSessionExpired);
             window.removeEventListener('storage', handleStorage);
         };
     }, [fetchServerNotifications]);

@@ -13,9 +13,38 @@ export const removeAuthToken = () => {
     localStorage.removeItem('chat_token');
 };
 
+const AUTH_SESSION_KEYS = [
+    'chat_token',
+    'chat_isLoggedIn',
+    'chat_displayName',
+    'chat_uniqueUserId',
+    'chat_profilePhoto',
+    'chat_profileDesc',
+    'chat_statusMessage',
+    'chat_role',
+    'chat_email',
+    'chat_notifications',
+    'user'
+];
+
+const THEME_STORAGE_KEYS = new Set([
+    'chat_primaryColor',
+    'chat_colorMode',
+    'chat_bgColor',
+    'theme'
+]);
+
 export const clearAuthSession = () => {
     removeAuthToken();
-    localStorage.removeItem('chat_isLoggedIn');
+    AUTH_SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+    Object.keys(localStorage).forEach((key) => {
+        if (
+            !THEME_STORAGE_KEYS.has(key) &&
+            (key.startsWith('sb-') || key.includes('skyripple'))
+        ) {
+            localStorage.removeItem(key);
+        }
+    });
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('profileUpdated'));
         window.dispatchEvent(new CustomEvent('sessionExpired'));

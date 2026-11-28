@@ -29,12 +29,17 @@ import { NotificationProvider } from './context/NotificationContext';
 import NotificationToastContainer from './components/NotificationToastContainer';
 
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { supabase, syncOAuthUserSession } from './services/supabase';
+import { clearAuthSession } from './services/api';
 import { socket } from './socket';
 import { initIdentity } from './services/directCrypto';
 
 function App() {
+  const hadSupabaseSessionRef = useRef(
+    Object.keys(localStorage).some((key) => key.startsWith('sb-'))
+  );
+
   // Publica a chave pública E2EE assim que há sessão (login, cadastro ou reabertura do site),
   // para que os outros usuários já enxerguem este usuário como "com criptografia" nos Directs.
   useEffect(() => {
@@ -49,23 +54,21 @@ function App() {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session) {
+        hadSupabaseSessionRef.current = true;
+      }
+
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
-        Object.keys(localStorage).forEach((key) => {
-          if (
-            key.startsWith('sb-') ||
-            key.includes('token') ||
-            key.includes('user') ||
-            key.includes('auth') ||
-            key.includes('skyripple')
-          ) {
-            localStorage.removeItem(key);
-          }
-        });
+        const hasSupabaseKeys = Object.keys(localStorage).some((key) => key.startsWith('sb-'));
+        if (!hadSupabaseSessionRef.current && !hasSupabaseKeys) {
+          return;
+        }
+        hadSupabaseSessionRef.current = false;
         sessionStorage.clear();
         if (typeof socket !== 'undefined' && socket?.disconnect) {
           socket.disconnect();
         }
-        window.dispatchEvent(new Event('profileUpdated'));
+        clearAuthSession();
         return;
       }
 

@@ -102,7 +102,11 @@ export default function AuthCallback() {
 
           window.location.href = deepLink;
         } else {
-          if (token) {
+          if (
+            synced?.token &&
+            localStorage.getItem('chat_token') &&
+            localStorage.getItem('chat_isLoggedIn') === 'true'
+          ) {
             navigate('/rooms', { replace: true });
           } else {
             navigate('/login', { replace: true });

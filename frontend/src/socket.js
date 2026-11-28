@@ -17,6 +17,14 @@ socket.on('connect_error', (err) => {
     }
 });
 
+if (typeof window !== 'undefined') {
+    window.addEventListener('sessionExpired', () => {
+        if (socket.connected) {
+            socket.disconnect();
+        }
+    });
+}
+
 socket.on('connect', () => {
     try {
         let userId = localStorage.getItem('chat_uniqueUserId');
