@@ -12,8 +12,20 @@ import '../services/e2ee_service.dart';
 import '../services/realtime_service.dart';
 import '../theme/skyripple_theme.dart';
 import '../widgets/aero_button.dart';
+import '../widgets/chat/message_row.dart';
 import '../widgets/chat_bubble.dart';
-import '../widgets/roster_item.dart';
+import '../widgets/modals/create_room_dialog.dart';
+import '../widgets/modals/edit_message_dialog.dart';
+import '../widgets/modals/manage_room_dialog.dart';
+import '../widgets/modals/new_direct_dialog.dart';
+import '../widgets/modals/notifications_dialog.dart';
+import '../widgets/modals/report_message_dialog.dart';
+import '../widgets/modals/sender_profile_dialog.dart';
+import '../widgets/modals/settings_profile_dialog.dart';
+import '../widgets/shell/context_inspector.dart';
+import '../widgets/shell/favorites_stage.dart';
+import '../widgets/shell/left_rail.dart';
+import '../widgets/shell/roster_panel.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/well_input.dart';
 
@@ -222,194 +234,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Future<void> _openNotificationsDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        final theme = SkyRippleTheme.of(context);
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final unreadCount = _unreadNotificationsCount;
-            return AlertDialog(
-              backgroundColor: theme.panelSurface,
-              titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              title: Row(
-                children: [
-                  const Text(
-                    'Notificações',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  if (unreadCount > 0) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.palette.main,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$unreadCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  if (_notifications.isNotEmpty) ...[
-                    TextButton(
-                      onPressed: unreadCount > 0
-                          ? () async {
-                              await _markAllNotificationsRead();
-                              setDialogState(() {});
-                            }
-                          : null,
-                      child: const Text('Marcar todas como lidas'),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        await _clearAllNotifications();
-                        setDialogState(() {});
-                      },
-                      child: Text(
-                        'Limpar',
-                        style: TextStyle(color: theme.busyRed),
-                      ),
-                    ),
-                  ],
-                  IconButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    tooltip: 'Fechar',
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: 440,
-                height: 360,
-                child: _notifications.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.notifications_none_rounded,
-                              size: 40,
-                              color: theme.textMuted,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Nenhuma notificação',
-                              style: TextStyle(color: theme.textMuted),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _notifications.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 1,
-                          color: theme.borderSubtle,
-                        ),
-                        itemBuilder: (_, index) {
-                          final item = _notifications[index];
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () async {
-                              await _markNotificationRead(item);
-                              setDialogState(() {});
-                              if (item.link != null &&
-                                  item.link!.trim().isNotEmpty &&
-                                  dialogContext.mounted) {
-                                Navigator.of(dialogContext).pop();
-                                _openNotificationLink(item.link);
-                              }
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: item.read
-                                    ? Colors.transparent
-                                    : theme.palette.main
-                                        .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 5),
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: item.read
-                                            ? Colors.transparent
-                                            : theme.palette.main,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                item.title,
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: item.read
-                                                      ? FontWeight.w500
-                                                      : FontWeight.w700,
-                                                  color: theme.textPrimary,
-                                                ),
-                                              ),
-                                            ),
-                                            if (item.formattedTime.isNotEmpty)
-                                              Text(
-                                                item.formattedTime,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: theme.textMuted,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        if (item.content.isNotEmpty) ...[
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            item.content,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (dialogContext) => NotificationsDialog(
+        getNotifications: () => _notifications,
+        onMarkAllRead: _markAllNotificationsRead,
+        onClearAll: _clearAllNotifications,
+        onTapItem: (item) async {
+          await _markNotificationRead(item);
+          if (item.link != null &&
+              item.link!.trim().isNotEmpty &&
+              dialogContext.mounted) {
+            Navigator.of(dialogContext).pop();
+            _openNotificationLink(item.link);
+          }
+        },
+      ),
     );
   }
 
@@ -1270,7 +1108,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (_) => _ManageRoomDialog(
+      builder: (_) => ManageRoomDialog(
         initialName: cleanName,
         initialDescription: initialDesc,
       ),
@@ -1330,7 +1168,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final reason = await showDialog<String>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (_) => const _ReportMessageDialog(),
+      builder: (_) => const ReportMessageDialog(),
     );
     if (reason == null || reason.trim().isEmpty || !mounted) return;
     try {
@@ -1440,7 +1278,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final updated = await showDialog<String>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (_) => _EditMessageDialog(initialText: msg.text),
+      builder: (_) => EditMessageDialog(initialText: msg.text),
     );
     if (updated == null || updated.isEmpty || updated == msg.text || !mounted) {
       return;
@@ -1691,11 +1529,18 @@ class _MainShellScreenState extends State<MainShellScreen> {
     await showDialog<void>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (_) => _NewDirectDialog(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-        chatClient: widget.chatClient,
-        onSelected: (conv) async {
+      builder: (_) => NewDirectDialog(
+        onSearchUsers: (q) => widget.chatClient.listAvailableUsers(
+          apiUrl: widget.apiUrl,
+          token: widget.token,
+          query: q,
+        ),
+        onSelectUser: (targetUserId) async {
+          final conv = await widget.chatClient.getOrCreateDirect(
+            apiUrl: widget.apiUrl,
+            token: widget.token,
+            targetUserId: targetUserId,
+          );
           if (!mounted) return;
           final exists = _directs.any((d) => d.id == conv.id);
           setState(() {
@@ -1714,11 +1559,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
     await showDialog<void>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (_) => _CreateRoomDialog(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-        chatClient: widget.chatClient,
-        onCreated: (room) async {
+      builder: (_) => CreateRoomDialog(
+        onCreateRoom: ({
+          required name,
+          required description,
+          required category,
+        }) async {
+          final room = await widget.chatClient.createRoom(
+            apiUrl: widget.apiUrl,
+            token: widget.token,
+            name: name,
+            description: description,
+            category: category,
+          );
           if (!mounted) return;
           setState(() {
             _rooms = [room, ..._rooms];
@@ -1809,286 +1662,41 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _openSettingsModal() {
-    var draftName = _displayName;
-    var draftBio = _bio;
-    var draftAvatar = widget.user.avatarUrl ?? '';
-    var showAvatarInput = false;
-    var draftDark = widget.isDark;
-    var draftAccent = widget.accent;
-    var draftPresence = _myPresence;
-
-    final nameCtrl = TextEditingController(text: draftName);
-    final bioCtrl = TextEditingController(text: draftBio);
-    final avatarCtrl = TextEditingController(text: draftAvatar);
-
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final theme = SkyRippleTheme.of(context);
-            return Dialog(
-              backgroundColor: theme.panelSurface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: theme.borderSubtle),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 500),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Configurações & Perfil',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          UserAvatar(
-                            label: draftName,
-                            avatarUrl: draftAvatar.trim().isNotEmpty
-                                ? draftAvatar.trim()
-                                : widget.user.avatarUrl,
-                            size: 56,
-                            presence: draftPresence,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: () => setModalState(
-                                  () => showAvatarInput = !showAvatarInput,
-                                ),
-                                child: Text(
-                                  showAvatarInput
-                                      ? 'Ocultar URL da foto'
-                                      : 'Alterar foto de perfil',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: theme.palette.main,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          AeroButton(
-                            label: 'Sair',
-                            variant: AeroButtonVariant.ghost,
-                            height: 34,
-                            onPressed: () {
-                              Navigator.of(dialogContext).pop();
-                              widget.onSignOut();
-                            },
-                          ),
-                        ],
-                      ),
-                      if (showAvatarInput) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          'URL da foto de perfil',
-                          style: TextStyle(
-                            color: theme.textPrimary,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        WellInput(
-                          controller: avatarCtrl,
-                          hintText: 'https://exemplo.com/sua-foto.png',
-                          leadingIcon: Icons.link_rounded,
-                          onChanged: (v) =>
-                              setModalState(() => draftAvatar = v),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Text(
-                        'Nome de exibição',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      WellInput(
-                        controller: nameCtrl,
-                        onChanged: (v) => draftName = v,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Recado / Bio',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      WellInput(
-                        controller: bioCtrl,
-                        onChanged: (v) => draftBio = v,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Tema',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ThemeChoiceCard(
-                              label: 'Claro — Aero Sky',
-                              icon: Icons.light_mode_rounded,
-                              darkCard: false,
-                              selected: !draftDark,
-                              accentColor: AccentPalette.of(draftAccent).main,
-                              onTap: () => setModalState(() => draftDark = false),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _ThemeChoiceCard(
-                              label: 'Escuro — Midnight',
-                              icon: Icons.dark_mode_rounded,
-                              darkCard: true,
-                              selected: draftDark,
-                              accentColor: AccentPalette.of(draftAccent).main,
-                              onTap: () => setModalState(() => draftDark = true),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Cor de destaque',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          for (final accent in SkyRippleAccent.values) ...[
-                            _AccentSphere(
-                              palette: AccentPalette.of(accent),
-                              selected: draftAccent == accent,
-                              onTap: () =>
-                                  setModalState(() => draftAccent = accent),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'Status:',
-                            style: TextStyle(
-                              color: theme.textPrimary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          _PresenceChip(
-                            label: 'Online',
-                            color: theme.onlineGreen,
-                            selected: draftPresence == UserPresence.online,
-                            onTap: () => setModalState(
-                              () => draftPresence = UserPresence.online,
-                            ),
-                          ),
-                          _PresenceChip(
-                            label: 'Ocupado',
-                            color: theme.busyRed,
-                            selected: draftPresence == UserPresence.busy,
-                            onTap: () => setModalState(
-                              () => draftPresence = UserPresence.busy,
-                            ),
-                          ),
-                          _PresenceChip(
-                            label: 'Ausente',
-                            color: theme.awayAmber,
-                            selected: draftPresence == UserPresence.away,
-                            onTap: () => setModalState(
-                              () => draftPresence = UserPresence.away,
-                            ),
-                          ),
-                          _PresenceChip(
-                            label: 'Invisível',
-                            color: theme.offlineSlate,
-                            selected: draftPresence == UserPresence.offline,
-                            onTap: () => setModalState(
-                              () => draftPresence = UserPresence.offline,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          AeroButton(
-                            label: 'Cancelar',
-                            variant: AeroButtonVariant.secondary,
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                          ),
-                          const SizedBox(width: 10),
-                          AeroButton(
-                            label: 'Salvar Alterações',
-                            onPressed: () {
-                              final nextName = draftName.trim().isNotEmpty
-                                  ? draftName.trim()
-                                  : _displayName;
-                              final nextBio = draftBio.trim();
-                              setState(() {
-                                _displayName = nextName;
-                                _bio = nextBio;
-                                _myPresence = draftPresence;
-                              });
-                              widget.onThemeChanged(draftDark);
-                              widget.onAccentChanged(draftAccent);
-                              widget.onPresenceChanged(draftPresence);
-                              widget.onProfileSaved?.call(
-                                name: nextName,
-                                bio: nextBio,
-                                avatarUrl: draftAvatar.trim(),
-                              );
-                              Navigator.of(dialogContext).pop();
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => SettingsProfileDialog(
+        initialName: _displayName,
+        initialBio: _bio,
+        initialAvatarUrl: widget.user.avatarUrl,
+        initialDark: widget.isDark,
+        initialAccent: widget.accent,
+        initialPresence: _myPresence,
+        onSignOut: widget.onSignOut,
+        onSave: ({
+          required name,
+          required bio,
+          required avatarUrl,
+          required isDark,
+          required accent,
+          required presence,
+        }) {
+          final nextName = name.isNotEmpty ? name : _displayName;
+          setState(() {
+            _displayName = nextName;
+            _bio = bio;
+            _myPresence = presence;
+          });
+          widget.onThemeChanged(isDark);
+          widget.onAccentChanged(accent);
+          widget.onPresenceChanged(presence);
+          widget.onProfileSaved?.call(
+            name: nextName,
+            bio: bio,
+            avatarUrl: avatarUrl,
+          );
+        },
+      ),
     );
   }
 
@@ -2174,98 +1782,29 @@ class _MainShellScreenState extends State<MainShellScreen> {
     await showDialog<void>(
       context: context,
       barrierColor: const Color(0x730F172A),
-      builder: (dialogContext) {
-        final theme = SkyRippleTheme.of(dialogContext);
-        final statusLabel =
-            presence == UserPresence.online ? 'Online agora' : 'Offline';
-        return Dialog(
-          backgroundColor: theme.panelSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: theme.borderSubtle),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  UserAvatar(
-                    label: name,
-                    avatarUrl: avatarUrl,
-                    size: 64,
-                    presence: presence,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: theme.textPrimary,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    statusLabel,
-                    style: TextStyle(
-                      color: presence == UserPresence.online
-                          ? theme.onlineGreen
-                          : theme.textMuted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (role != null) ...[
-                    const SizedBox(height: 8),
-                    _RolePillBadge(role: role),
-                  ],
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      AeroButton(
-                        label: 'Fechar',
-                        variant: AeroButtonVariant.secondary,
-                        height: 36,
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                      ),
-                      if (userId.isNotEmpty && userId != widget.user.id) ...[
-                        const SizedBox(width: 8),
-                        AeroButton(
-                          label: 'Enviar Direct',
-                          height: 36,
-                          onPressed: () async {
-                            final nav = Navigator.of(dialogContext);
-                            final conv =
-                                await widget.chatClient.getOrCreateDirect(
-                              apiUrl: widget.apiUrl,
-                              token: widget.token,
-                              targetUserId: userId,
-                            );
-                            nav.pop();
-                            if (!mounted) return;
-                            final exists = _directs.any((d) => d.id == conv.id);
-                            setState(() {
-                              if (!exists) {
-                                _directs = [conv, ..._directs];
-                              }
-                              _rosterFilter = _RosterFilter.directs;
-                            });
-                            await _selectConversation(conv);
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => SenderProfileDialog(
+        name: name,
+        avatarUrl: avatarUrl,
+        role: role,
+        presence: presence,
+        canSendDirect: userId.isNotEmpty && userId != widget.user.id,
+        onSendDirect: () async {
+          final conv = await widget.chatClient.getOrCreateDirect(
+            apiUrl: widget.apiUrl,
+            token: widget.token,
+            targetUserId: userId,
+          );
+          if (!mounted) return;
+          final exists = _directs.any((d) => d.id == conv.id);
+          setState(() {
+            if (!exists) {
+              _directs = [conv, ..._directs];
+            }
+            _rosterFilter = _RosterFilter.directs;
+          });
+          await _selectConversation(conv);
+        },
+      ),
     );
   }
 
@@ -2295,378 +1834,91 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Widget _buildLeftRail(SkyRippleTheme theme) {
-    return Container(
-      width: 68,
-      decoration: BoxDecoration(
-        color: theme.railBackground,
-        border: Border(right: BorderSide(color: theme.borderSubtle)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Column(
-        children: [
-          PopupMenuButton<UserPresence>(
-            tooltip: 'Alterar status',
-            onSelected: (value) {
-              setState(() => _myPresence = value);
-              widget.onPresenceChanged(value);
-            },
-            itemBuilder: (context) => [
-              _presenceMenuItem(
-                UserPresence.online,
-                'Online',
-                theme.onlineGreen,
-              ),
-              _presenceMenuItem(
-                UserPresence.busy,
-                'Ocupado',
-                theme.busyRed,
-              ),
-              _presenceMenuItem(
-                UserPresence.away,
-                'Ausente',
-                theme.awayAmber,
-              ),
-              _presenceMenuItem(
-                UserPresence.offline,
-                'Invisível',
-                theme.offlineSlate,
-              ),
-            ],
-            child: UserAvatar(
-              label: _displayName,
-              avatarUrl: widget.user.avatarUrl,
-              size: 40,
-              presence: _myPresence,
-            ),
-          ),
-          const SizedBox(height: 18),
-          _RailIconButton(
-            icon: Icons.chat_bubble_rounded,
-            tooltip: 'Directs',
-            active: _navSection == _NavSection.directs,
-            badgeCount: _totalUnreadMessagesCount,
-            onTap: () {
-              setState(() {
-                _navSection = _NavSection.directs;
-                _rosterFilter = _RosterFilter.directs;
-              });
-              if (_directs.isNotEmpty) {
-                _selectConversation(_directs.first);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          _RailIconButton(
-            icon: Icons.forum_rounded,
-            tooltip: 'Salas',
-            active: _navSection == _NavSection.rooms,
-            onTap: () {
-              setState(() {
-                _navSection = _NavSection.rooms;
-                _rosterFilter = _RosterFilter.rooms;
-              });
-              if (_rooms.isNotEmpty) {
-                _selectConversation(_rooms.first);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          _RailIconButton(
-            icon: Icons.star_rounded,
-            tooltip: 'Favoritos',
-            active: _navSection == _NavSection.favorites,
-            onTap: () => setState(() => _navSection = _NavSection.favorites),
-          ),
-          const SizedBox(height: 8),
-          _RailIconButton(
-            icon: Icons.notifications_rounded,
-            tooltip: 'Notificações',
-            badgeCount: _unreadNotificationsCount,
-            onTap: _openNotificationsDialog,
-          ),
-          const SizedBox(height: 8),
-          _RailIconButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Atualizar conversas',
-            onTap: _loadInitialData,
-          ),
-          const Spacer(),
-          _RailIconButton(
-            icon: theme.isDark
-                ? Icons.light_mode_rounded
-                : Icons.dark_mode_rounded,
-            tooltip: 'Alternar tema',
-            onTap: () => widget.onThemeChanged(!theme.isDark),
-          ),
-          const SizedBox(height: 8),
-          _RailIconButton(
-            icon: Icons.settings_rounded,
-            tooltip: 'Configurações',
-            onTap: _openSettingsModal,
-          ),
-        ],
-      ),
-    );
-  }
-
-  PopupMenuItem<UserPresence> _presenceMenuItem(
-    UserPresence value,
-    String label,
-    Color color,
-  ) {
-    return PopupMenuItem(
-      value: value,
-      child: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 10),
-          Text(label),
-        ],
-      ),
+    final activeTab = _navSection == _NavSection.directs
+        ? LeftNavTab.directs
+        : (_navSection == _NavSection.rooms
+            ? LeftNavTab.rooms
+            : LeftNavTab.favorites);
+    return LeftRail(
+      displayName: _displayName,
+      avatarUrl: widget.user.avatarUrl,
+      myPresence: _myPresence,
+      activeTab: activeTab,
+      unreadMessagesCount: _totalUnreadMessagesCount,
+      unreadNotificationsCount: _unreadNotificationsCount,
+      onPresenceChanged: (value) {
+        setState(() => _myPresence = value);
+        widget.onPresenceChanged(value);
+      },
+      onSelectDirects: () {
+        setState(() {
+          _navSection = _NavSection.directs;
+          _rosterFilter = _RosterFilter.directs;
+        });
+        if (_directs.isNotEmpty) {
+          _selectConversation(_directs.first);
+        }
+      },
+      onSelectRooms: () {
+        setState(() {
+          _navSection = _NavSection.rooms;
+          _rosterFilter = _RosterFilter.rooms;
+        });
+        if (_rooms.isNotEmpty) {
+          _selectConversation(_rooms.first);
+        }
+      },
+      onSelectFavorites: () =>
+          setState(() => _navSection = _NavSection.favorites),
+      onOpenNotifications: _openNotificationsDialog,
+      onRefresh: _loadInitialData,
+      onToggleTheme: () => widget.onThemeChanged(!theme.isDark),
+      onOpenSettings: _openSettingsModal,
     );
   }
 
   Widget _buildRosterColumn(SkyRippleTheme theme) {
-    final items = _visibleItems;
+    final activeFilter = _rosterFilter == _RosterFilter.all
+        ? RosterFilterTab.all
+        : (_rosterFilter == _RosterFilter.directs
+            ? RosterFilterTab.directs
+            : RosterFilterTab.rooms);
     final onlineDirects =
         _directs.where((d) => d.presence == UserPresence.online).toList();
-
-    return Container(
-      width: 296,
-      decoration: BoxDecoration(
-        color: theme.rosterBackground,
-        border: Border(right: BorderSide(color: theme.borderSubtle)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Conversas',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: _openCreateRoomDialog,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            Icons.group_add_outlined,
-                            size: 20,
-                            color: theme.palette.main,
-                          ),
-                          tooltip: 'Criar sala',
-                        ),
-                        IconButton(
-                          onPressed: _openNewDirectDialog,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            Icons.add_rounded,
-                            size: 22,
-                            color: theme.palette.main,
-                          ),
-                          tooltip: 'Nova conversa',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                WellInput(
-                  controller: _searchController,
-                  hintText: 'Buscar pessoas ou salas...',
-                  leadingIcon: Icons.search_rounded,
-                  height: 38,
-                  borderRadius: 19,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: theme.wellTop,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: theme.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      _SegmentTab(
-                        label: 'Todos',
-                        active: _rosterFilter == _RosterFilter.all,
-                        onTap: () => setState(
-                          () => _rosterFilter = _RosterFilter.all,
-                        ),
-                      ),
-                      _SegmentTab(
-                        label: 'Directs',
-                        active: _rosterFilter == _RosterFilter.directs,
-                        onTap: () {
-                          setState(() {
-                            _rosterFilter = _RosterFilter.directs;
-                            _navSection = _NavSection.directs;
-                          });
-                          if (_directs.isNotEmpty) {
-                            _selectConversation(_directs.first);
-                          }
-                        },
-                      ),
-                      _SegmentTab(
-                        label: 'Salas',
-                        active: _rosterFilter == _RosterFilter.rooms,
-                        onTap: () {
-                          setState(() {
-                            _rosterFilter = _RosterFilter.rooms;
-                            _navSection = _NavSection.rooms;
-                          });
-                          if (_rooms.isNotEmpty) {
-                            _selectConversation(_rooms.first);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                if (onlineDirects.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Text(
-                    'ONLINE AGORA',
-                    style: TextStyle(
-                      color: theme.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: onlineDirects.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final contact = onlineDirects[index];
-                        return UserAvatar(
-                          label: contact.title,
-                          avatarUrl: contact.avatarUrl,
-                          size: 38,
-                          presence: contact.presence,
-                          onTap: () => _selectConversation(contact),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Text(
-                  _rosterFilter == _RosterFilter.rooms
-                      ? 'SUAS SALAS'
-                      : 'MENSAGENS RECENTES',
-                  style: TextStyle(
-                    color: theme.textMuted,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _loadingLists
-                ? Center(
-                    child: CircularProgressIndicator(color: theme.palette.main),
-                  )
-                : (_statusError != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _statusError!,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: theme.textMuted,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            AeroButton(
-                              label: 'Tentar novamente',
-                              variant: AeroButtonVariant.secondary,
-                              height: 34,
-                              onPressed: _loadInitialData,
-                            ),
-                          ],
-                        ),
-                      )
-                    : (items.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Nenhuma conversa encontrada.',
-                              style: TextStyle(
-                                color: theme.textMuted,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 4),
-                            itemBuilder: (context, index) {
-                              final item = items[index];
-                              return RosterItem(
-                                title: item.title,
-                                preview: item.preview,
-                                timestamp: item.timestamp,
-                                presence: item.presence,
-                                avatarUrl: item.avatarUrl,
-                                isRoom: item.isRoom,
-                                isE2ee: item.isE2ee,
-                                unreadCount:
-                                    item.id == _selectedId ? 0 : item.unread,
-                                selected: item.id == _selectedId,
-                                onTap: () => _selectConversation(item),
-                              );
-                            },
-                          ))),
-          ),
-        ],
-      ),
+    return RosterPanel(
+      searchController: _searchController,
+      activeFilter: activeFilter,
+      items: _visibleItems,
+      onlineDirects: onlineDirects,
+      selectedId: _selectedId,
+      loading: _loadingLists,
+      statusError: _statusError,
+      onSearchChanged: (_) => setState(() {}),
+      onFilterChanged: (tab) {
+        if (tab == RosterFilterTab.all) {
+          setState(() => _rosterFilter = _RosterFilter.all);
+        } else if (tab == RosterFilterTab.directs) {
+          setState(() {
+            _rosterFilter = _RosterFilter.directs;
+            _navSection = _NavSection.directs;
+          });
+          if (_directs.isNotEmpty) {
+            _selectConversation(_directs.first);
+          }
+        } else {
+          setState(() {
+            _rosterFilter = _RosterFilter.rooms;
+            _navSection = _NavSection.rooms;
+          });
+          if (_rooms.isNotEmpty) {
+            _selectConversation(_rooms.first);
+          }
+        }
+      },
+      onSelectConversation: _selectConversation,
+      onCreateRoom: _openCreateRoomDialog,
+      onNewDirect: _openNewDirectDialog,
+      onRetry: _loadInitialData,
     );
   }
 
@@ -2852,8 +2104,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           final senderAvatar = _resolveMessageAvatarUrl(msg);
                           final senderPresence =
                               _resolveMessagePresence(msg);
-                          final timeLabel = msg.formattedTime;
-                          final fullTimeTooltip = msg.fullDateTime;
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2942,283 +2192,41 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                     ),
                                   ),
                                 ),
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  top: showHeader ? 8 : 4,
+                              MessageRow(
+                                msg: msg,
+                                isRoom: active.isRoom,
+                                currentUserId: widget.user.id,
+                                myDisplayName: _displayName,
+                                myAvatarUrl: widget.user.avatarUrl,
+                                myPresence: _myPresence,
+                                senderName: senderName,
+                                senderAvatarUrl: senderAvatar,
+                                senderPresence: senderPresence,
+                                showHeader: showHeader,
+                                isPlaying: _playingMessageId == msg.id,
+                                canEdit: _canEditMessage(msg, active),
+                                canDelete: _canDeleteMessage(msg, active),
+                                onTapSender: () => _openSenderProfileDialog(
+                                  userId: msg.senderId,
+                                  name: senderName,
+                                  avatarUrl: senderAvatar,
+                                  role: msg.role,
+                                  presence: senderPresence,
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: msg.isSent
-                                      ? CrossAxisAlignment.end
-                                      : CrossAxisAlignment.start,
-                                  children: [
-                                    if (showHeader) ...[
-                                      MouseRegion(
-                                        cursor: msg.isSent
-                                            ? MouseCursor.defer
-                                            : SystemMouseCursors.click,
-                                        child: GestureDetector(
-                                          onTap: msg.isSent
-                                              ? null
-                                              : () => _openSenderProfileDialog(
-                                                    userId: msg.senderId,
-                                                    name: senderName,
-                                                    avatarUrl: senderAvatar,
-                                                    role: msg.role,
-                                                    presence: senderPresence,
-                                                  ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (!msg.isSent) ...[
-                                                UserAvatar(
-                                                  label: senderName,
-                                                  avatarUrl: senderAvatar,
-                                                  size: 22,
-                                                  presence: senderPresence,
-                                                ),
-                                                const SizedBox(width: 6),
-                                              ],
-                                              Text(
-                                                senderName,
-                                                style: TextStyle(
-                                                  color: theme.textMuted,
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              if (msg.role != null) ...[
-                                                const SizedBox(width: 6),
-                                                _RolePillBadge(role: msg.role!),
-                                              ],
-                                              if (timeLabel.isNotEmpty) ...[
-                                                const SizedBox(width: 6),
-                                                Tooltip(
-                                                  message: fullTimeTooltip,
-                                                  child: Text(
-                                                    timeLabel,
-                                                    style: TextStyle(
-                                                      color: theme.textMuted
-                                                          .withValues(
-                                                              alpha: 0.8),
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                              if (!msg.isSent &&
-                                                  msg.id.isNotEmpty) ...[
-                                                const SizedBox(width: 4),
-                                                Tooltip(
-                                                  message: 'Denunciar mensagem',
-                                                  child: InkWell(
-                                                    onTap: () =>
-                                                        _openReportMessageDialog(
-                                                            msg),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            6),
-                                                    child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              2),
-                                                      child: Icon(
-                                                        Icons.flag_outlined,
-                                                        size: 14,
-                                                        color: theme.textMuted,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                              if (_canEditMessage(
-                                                  msg, active)) ...[
-                                                const SizedBox(width: 4),
-                                                InkWell(
-                                                  onTap: () =>
-                                                      _editMessageDialog(msg),
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(2),
-                                                    child: Icon(
-                                                      Icons.edit_outlined,
-                                                      size: 14,
-                                                      color: theme.textMuted,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                              if (_canDeleteMessage(
-                                                  msg, active)) ...[
-                                                const SizedBox(width: 4),
-                                                InkWell(
-                                                  onTap: () =>
-                                                      _confirmDeleteMessage(
-                                                          msg),
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(2),
-                                                    child: Icon(
-                                                      Icons
-                                                          .delete_outline_rounded,
-                                                      size: 14,
-                                                      color: theme.textMuted,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                              if (msg.isSent) ...[
-                                                const SizedBox(width: 6),
-                                                UserAvatar(
-                                                  label: _displayName,
-                                                  avatarUrl:
-                                                      widget.user.avatarUrl,
-                                                  size: 22,
-                                                  presence: _myPresence,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                    ],
-                                    ChatBubble(
-                                      isSent: msg.isSent,
-                                      kind: msg.kind,
-                                      text: msg.text,
-                                      imageUrl: msg.imageUrl,
-                                      audioDuration: msg.fileSize ?? 'Áudio',
-                                      isPlaying: _playingMessageId == msg.id,
-                                      fileName: msg.fileName ?? 'Arquivo',
-                                      fileSize: msg.fileSize ?? '',
-                                      onImageTap: msg.imageUrl != null
-                                          ? () => _openImagePreviewDialog(
-                                              msg.imageUrl!)
-                                          : null,
-                                      onActionTap: msg.attachmentUrl != null
-                                          ? (msg.kind == ChatBubbleKind.audio
-                                              ? () => _toggleAudioPlayback(msg)
-                                              : () => _saveAttachment(msg))
-                                          : null,
-                                    ),
-                                    if ((!showHeader && timeLabel.isNotEmpty) ||
-                                        msg.isEdited ||
-                                        (active.isRoom && msg.id.isNotEmpty))
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 3),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (msg.isEncrypted) ...[
-                                              Icon(
-                                                Icons.lock_outline_rounded,
-                                                size: 11,
-                                                color: msg.decryptFailed
-                                                    ? theme.busyRed
-                                                    : theme.onlineGreen,
-                                              ),
-                                              const SizedBox(width: 3),
-                                            ],
-                                            if (!showHeader &&
-                                                timeLabel.isNotEmpty)
-                                              Tooltip(
-                                                message: fullTimeTooltip,
-                                                child: Text(
-                                                  timeLabel,
-                                                  style: TextStyle(
-                                                    color: theme.textMuted
-                                                        .withValues(
-                                                            alpha: 0.75),
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                                ),
-                                              ),
-                                            if (msg.isEdited) ...[
-                                              if (!showHeader &&
-                                                  timeLabel.isNotEmpty)
-                                                const SizedBox(width: 4),
-                                              Text(
-                                                '(editada)',
-                                                style: TextStyle(
-                                                  color: theme.textMuted,
-                                                  fontSize: 10,
-                                                  fontStyle: FontStyle.italic,
-                                                ),
-                                              ),
-                                            ],
-                                            if (active.isRoom &&
-                                                msg.id.isNotEmpty) ...[
-                                              if ((!showHeader &&
-                                                      timeLabel.isNotEmpty) ||
-                                                  msg.isEdited)
-                                                const SizedBox(width: 6),
-                                              InkWell(
-                                                onTap: () =>
-                                                    _toggleMessageLike(msg),
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                child: Padding(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 1,
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        msg.likes.contains(
-                                                                widget.user.id)
-                                                            ? Icons
-                                                                .favorite_rounded
-                                                            : Icons
-                                                                .favorite_border_rounded,
-                                                        size: 12,
-                                                        color: msg.likes
-                                                                .contains(widget
-                                                                    .user.id)
-                                                            ? theme.busyRed
-                                                            : theme.textMuted,
-                                                      ),
-                                                      if (msg.likes
-                                                          .isNotEmpty) ...[
-                                                        const SizedBox(
-                                                            width: 3),
-                                                        Text(
-                                                          '${msg.likes.length}',
-                                                          style: TextStyle(
-                                                            color: msg.likes
-                                                                    .contains(
-                                                                        widget
-                                                                            .user
-                                                                            .id)
-                                                                ? theme.busyRed
-                                                                : theme
-                                                                    .textMuted,
-                                                            fontSize: 10.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
+                                onReport: () => _openReportMessageDialog(msg),
+                                onEdit: () => _editMessageDialog(msg),
+                                onDelete: () => _confirmDeleteMessage(msg),
+                                onToggleLike: () => _toggleMessageLike(msg),
+                                onImageTap: msg.imageUrl != null
+                                    ? () => _openImagePreviewDialog(
+                                          msg.imageUrl!,
+                                        )
+                                    : null,
+                                onActionTap: msg.attachmentUrl != null
+                                    ? (msg.kind == ChatBubbleKind.audio
+                                        ? () => _toggleAudioPlayback(msg)
+                                        : () => _saveAttachment(msg))
+                                    : null,
                               ),
                             ],
                           );
@@ -3367,1515 +2375,27 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Widget _buildFavoritesStage(SkyRippleTheme theme) {
-    return Container(
-      color: theme.stageBackground,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.star_rounded, color: theme.awayAmber, size: 24),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Favoritos',
-                    style: TextStyle(
-                      color: theme.textPrimary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    '${_favorites.length} itens salvos',
-                    style: TextStyle(color: theme.textMuted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Expanded(
-            child: _favorites.isEmpty
-                ? Center(
-                    child: Text(
-                      'Nenhum favorito salvo ainda.',
-                      style: TextStyle(color: theme.textMuted, fontSize: 13.5),
-                    ),
-                  )
-                : GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 340,
-                      mainAxisExtent: 92,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                    ),
-                    itemCount: _favorites.length,
-                    itemBuilder: (context, index) {
-                      final fav = _favorites[index];
-                      return InkWell(
-                        onTap: () => _openFavorite(fav),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: theme.panelSurface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: theme.borderSubtle),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      fav.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: theme.textPrimary,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      fav.subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: theme.textMuted,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => _removeFavoriteItem(fav),
-                                icon: Icon(
-                                  Icons.star_rounded,
-                                  color: theme.awayAmber,
-                                  size: 20,
-                                ),
-                                tooltip: 'Remover favorito',
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
+    return FavoritesStage(
+      favorites: _favorites,
+      onOpenFavorite: _openFavorite,
+      onRemoveFavorite: _removeFavoriteItem,
     );
   }
 
   Widget _buildContextInspector(SkyRippleTheme theme) {
-    final active = _activeConversation;
-    if (active == null) {
-      return const SizedBox.shrink();
-    }
-    return Container(
-      width: 276,
-      decoration: BoxDecoration(
-        color: theme.inspectorBackground,
-        border: Border(left: BorderSide(color: theme.borderSubtle)),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: active.isRoom
-          ? _buildRoomMembersInspector(theme)
-          : _buildDirectInspector(theme, active),
-    );
-  }
-
-  Widget _buildDirectInspector(
-    SkyRippleTheme theme,
-    ChatConversation active,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Center(
-          child: Column(
-            children: [
-              UserAvatar(
-                label: active.title,
-                avatarUrl: active.avatarUrl,
-                size: 64,
-                presence: active.presence,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                active.title,
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                active.subtitle,
-                style: TextStyle(color: theme.textSecondary, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.panelSurface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.borderSubtle),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    _activeCrypto != null
-                        ? Icons.verified_user_outlined
-                        : Icons.lock_clock_outlined,
-                    size: 15,
-                    color: _activeCrypto != null
-                        ? theme.onlineGreen
-                        : theme.awayAmber,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Segurança E2EE',
-                    style: TextStyle(
-                      color: theme.textPrimary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _activeCrypto != null
-                    ? 'Criptografia ponta a ponta ativa'
-                    : 'Aguardando chave pública do contato',
-                style: TextStyle(
-                  color: _activeCrypto != null
-                      ? theme.onlineGreen
-                      : theme.awayAmber,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              if (_activeCrypto != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Código de segurança',
-                  style: TextStyle(
-                    color: theme.textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                SelectableText(
-                  _activeCrypto!.safetyNumber,
-                  style: TextStyle(
-                    color: theme.textPrimary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRoomMembersInspector(SkyRippleTheme theme) {
-    final owners = _roomMembers.where((m) => m.role == 'Dono').toList();
-    final mods = _roomMembers.where((m) => m.role == 'Mod').toList();
-    final others = _roomMembers.where((m) => m.role == null).toList();
-    final onlineCount =
-        _roomMembers.where((m) => m.presence == UserPresence.online).length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Membros (${_roomMembers.length})',
-          style: TextStyle(
-            color: theme.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          '$onlineCount online agora',
-          style: TextStyle(
-            color: theme.onlineGreen,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: _roomMembers.isEmpty
-              ? Text(
-                  'Nenhum membro listado.',
-                  style: TextStyle(color: theme.textMuted, fontSize: 12.5),
-                )
-              : ListView(
-                  children: [
-                    if (owners.isNotEmpty) ...[
-                      _MemberGroupHeader(
-                        label: 'Dono (${owners.length})',
-                        theme: theme,
-                      ),
-                      for (final m in owners)
-                        _MemberRow(
-                          name: m.name,
-                          avatarUrl: m.avatarUrl,
-                          presence: m.presence,
-                          role: m.role,
-                          theme: theme,
-                        ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (mods.isNotEmpty) ...[
-                      _MemberGroupHeader(
-                        label: 'Moderadores (${mods.length})',
-                        theme: theme,
-                      ),
-                      for (final m in mods)
-                        _MemberRow(
-                          name: m.name,
-                          avatarUrl: m.avatarUrl,
-                          presence: m.presence,
-                          role: m.role,
-                          theme: theme,
-                          canModerate: (_isCurrentUserRoomOwner ||
-                                  _isCurrentUserRoomMod) &&
-                              m.id != widget.user.id,
-                          canChangeRole:
-                              _isCurrentUserRoomOwner && m.id != widget.user.id,
-                          onToggleMod: () => _toggleMemberModerator(m),
-                          onKick: () => _kickRoomMember(m),
-                        ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (others.isNotEmpty) ...[
-                      _MemberGroupHeader(
-                        label: 'Membros (${others.length})',
-                        theme: theme,
-                      ),
-                      for (final m in others)
-                        _MemberRow(
-                          name: m.name,
-                          avatarUrl: m.avatarUrl,
-                          presence: m.presence,
-                          theme: theme,
-                          canModerate: (_isCurrentUserRoomOwner ||
-                                  _isCurrentUserRoomMod) &&
-                              m.id != widget.user.id,
-                          canChangeRole:
-                              _isCurrentUserRoomOwner && m.id != widget.user.id,
-                          onToggleMod: () => _toggleMemberModerator(m),
-                          onKick: () => _kickRoomMember(m),
-                        ),
-                    ],
-                  ],
-                ),
-        ),
-      ],
+    return ContextInspector(
+      active: _activeConversation,
+      safetyNumber: _activeCrypto?.safetyNumber,
+      roomMembers: _roomMembers,
+      currentUserId: widget.user.id,
+      isCurrentUserRoomOwner: _isCurrentUserRoomOwner,
+      isCurrentUserRoomMod: _isCurrentUserRoomMod,
+      onToggleMemberMod: _toggleMemberModerator,
+      onKickMember: _kickRoomMember,
     );
   }
 
   Widget _buildFavoritesInspector(SkyRippleTheme theme) {
-    return Container(
-      width: 276,
-      decoration: BoxDecoration(
-        color: theme.inspectorBackground,
-        border: Border(left: BorderSide(color: theme.borderSubtle)),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Itens salvos',
-            style: TextStyle(
-              color: theme.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Suas salas e conversas favoritas sincronizadas com a conta.',
-            style: TextStyle(color: theme.textMuted, fontSize: 12.5),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NewDirectDialog extends StatefulWidget {
-  const _NewDirectDialog({
-    required this.apiUrl,
-    required this.token,
-    required this.chatClient,
-    required this.onSelected,
-  });
-
-  final String apiUrl;
-  final String token;
-  final ChatApiClient chatClient;
-  final Future<void> Function(ChatConversation conv) onSelected;
-
-  @override
-  State<_NewDirectDialog> createState() => _NewDirectDialogState();
-}
-
-class _NewDirectDialogState extends State<_NewDirectDialog> {
-  final _queryCtrl = TextEditingController();
-  List<DirectoryUser> _users = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _search('');
-  }
-
-  @override
-  void dispose() {
-    _queryCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search(String q) async {
-    setState(() => _loading = true);
-    try {
-      final list = await widget.chatClient.listAvailableUsers(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-        query: q,
-      );
-      if (!mounted) return;
-      setState(() {
-        _users = list;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Dialog(
-      backgroundColor: theme.panelSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: theme.borderSubtle),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 480),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Nova conversa direta',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              WellInput(
-                controller: _queryCtrl,
-                hintText: 'Buscar usuário...',
-                leadingIcon: Icons.search_rounded,
-                onChanged: _search,
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: _loading
-                    ? Center(
-                        child: CircularProgressIndicator(
-                          color: theme.palette.main,
-                        ),
-                      )
-                    : (_users.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Nenhum usuário encontrado.',
-                              style: TextStyle(color: theme.textMuted),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: _users.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (context, index) {
-                              final u = _users[index];
-                              return ListTile(
-                                leading: UserAvatar(
-                                  label: u.name,
-                                  avatarUrl: u.avatarUrl,
-                                  size: 36,
-                                  presence: u.online
-                                      ? UserPresence.online
-                                      : UserPresence.offline,
-                                ),
-                                title: Text(
-                                  u.name,
-                                  style: TextStyle(
-                                    color: theme.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  u.email,
-                                  style: TextStyle(
-                                    color: theme.textMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                onTap: () async {
-                                  final nav = Navigator.of(context);
-                                  final conv =
-                                      await widget.chatClient.getOrCreateDirect(
-                                    apiUrl: widget.apiUrl,
-                                    token: widget.token,
-                                    targetUserId: u.id,
-                                  );
-                                  nav.pop();
-                                  await widget.onSelected(conv);
-                                },
-                              );
-                            },
-                          )),
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: AeroButton(
-                  label: 'Fechar',
-                  variant: AeroButtonVariant.secondary,
-                  height: 36,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RailIconButton extends StatelessWidget {
-  const _RailIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.active = false,
-    this.badgeCount = 0,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool active;
-  final int badgeCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: active
-                    ? theme.palette.main.withValues(alpha: 0.14)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                icon,
-                size: 21,
-                color: active ? theme.palette.main : theme.textMuted,
-              ),
-            ),
-            if (badgeCount > 0)
-              Positioned(
-                top: 2,
-                right: 2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.busyRed,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: theme.railBackground,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      badgeCount > 99 ? '99+' : '$badgeCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SegmentTab extends StatelessWidget {
-  const _SegmentTab({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Container(
-            height: 30,
-            decoration: BoxDecoration(
-              color: active ? theme.panelSurface : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: active
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 3,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: active ? theme.textPrimary : theme.textMuted,
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RolePillBadge extends StatelessWidget {
-  const _RolePillBadge({required this.role});
-
-  final String role;
-
-  @override
-  Widget build(BuildContext context) {
-    final isOwner = role == 'Dono';
-    final color = isOwner ? const Color(0xFFD97706) : const Color(0xFF7C3AED);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1),
-      ),
-      child: Text(
-        role,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _MemberGroupHeader extends StatelessWidget {
-  const _MemberGroupHeader({required this.label, required this.theme});
-
-  final String label;
-  final SkyRippleTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: theme.textMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _MemberRow extends StatelessWidget {
-  const _MemberRow({
-    required this.name,
-    required this.presence,
-    required this.theme,
-    this.avatarUrl,
-    this.role,
-    this.canModerate = false,
-    this.canChangeRole = false,
-    this.onToggleMod,
-    this.onKick,
-  });
-
-  final String name;
-  final String? avatarUrl;
-  final UserPresence presence;
-  final SkyRippleTheme theme;
-  final String? role;
-  final bool canModerate;
-  final bool canChangeRole;
-  final VoidCallback? onToggleMod;
-  final VoidCallback? onKick;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          UserAvatar(
-            label: name,
-            avatarUrl: avatarUrl,
-            size: 28,
-            presence: presence,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: theme.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          if (role != null) _RolePillBadge(role: role!),
-          if (canModerate)
-            PopupMenuButton<String>(
-              icon: Icon(
-                Icons.more_vert_rounded,
-                size: 16,
-                color: theme.textMuted,
-              ),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onSelected: (value) {
-                if (value == 'toggle_mod') {
-                  onToggleMod?.call();
-                } else if (value == 'kick') {
-                  onKick?.call();
-                }
-              },
-              itemBuilder: (_) => [
-                if (canChangeRole)
-                  PopupMenuItem<String>(
-                    value: 'toggle_mod',
-                    child: Text(
-                      role == 'Mod'
-                          ? 'Remover Moderador'
-                          : 'Promover a Moderador',
-                    ),
-                  ),
-                PopupMenuItem<String>(
-                  value: 'kick',
-                  child: Text(
-                    'Expulsar da sala',
-                    style: TextStyle(color: theme.busyRed),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThemeChoiceCard extends StatelessWidget {
-  const _ThemeChoiceCard({
-    required this.label,
-    required this.icon,
-    required this.darkCard,
-    required this.selected,
-    required this.accentColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool darkCard;
-  final bool selected;
-  final Color accentColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            color: darkCard ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? accentColor : const Color(0xFFCBD5E1),
-              width: selected ? 1.8 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: darkCard ? Colors.white : accentColor,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: darkCard ? Colors.white : const Color(0xFF1D1D1F),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AccentSphere extends StatelessWidget {
-  const _AccentSphere({
-    required this.palette,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AccentPalette palette;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [palette.light, palette.main, palette.darker],
-            ),
-            border: Border.all(
-              color: selected ? Colors.white : Colors.transparent,
-              width: 2.5,
-            ),
-            boxShadow: [
-              if (selected)
-                BoxShadow(
-                  color: palette.main.withValues(alpha: 0.55),
-                  blurRadius: 6,
-                  spreadRadius: 1,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PresenceChip extends StatelessWidget {
-  const _PresenceChip({
-    required this.label,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? color : Colors.transparent,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? color : theme.textMuted,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreateRoomDialog extends StatefulWidget {
-  const _CreateRoomDialog({
-    required this.apiUrl,
-    required this.token,
-    required this.chatClient,
-    required this.onCreated,
-  });
-
-  final String apiUrl;
-  final String token;
-  final ChatApiClient chatClient;
-  final Future<void> Function(ChatConversation room) onCreated;
-
-  @override
-  State<_CreateRoomDialog> createState() => _CreateRoomDialogState();
-}
-
-class _CreateRoomDialogState extends State<_CreateRoomDialog> {
-  final _nameCtrl = TextEditingController();
-  final _descCtrl = TextEditingController();
-  final _catCtrl = TextEditingController(text: 'Geral');
-  bool _submitting = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _descCtrl.dispose();
-    _catCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = 'Informe o nome da sala.');
-      return;
-    }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    try {
-      final nav = Navigator.of(context);
-      final room = await widget.chatClient.createRoom(
-        apiUrl: widget.apiUrl,
-        token: widget.token,
-        name: name,
-        description: _descCtrl.text.trim(),
-        category: _catCtrl.text.trim(),
-      );
-      nav.pop();
-      await widget.onCreated(room);
-    } on AuthApiException catch (err) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = err.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = 'Não foi possível criar a sala.';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Dialog(
-      backgroundColor: theme.panelSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: theme.borderSubtle),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Criar nova sala',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Nome da sala',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _nameCtrl,
-                hintText: 'Ex.: Design & Aero',
-                leadingIcon: Icons.tag_rounded,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Descrição',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _descCtrl,
-                hintText: 'Sobre o que é esta sala?',
-                leadingIcon: Icons.subject_rounded,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Categoria',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _catCtrl,
-                hintText: 'Geral',
-                leadingIcon: Icons.category_outlined,
-                onSubmitted: (_) => _submit(),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  style: TextStyle(
-                    color: theme.busyRed,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  AeroButton(
-                    label: 'Cancelar',
-                    variant: AeroButtonVariant.secondary,
-                    height: 36,
-                    onPressed: _submitting
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 8),
-                  AeroButton(
-                    label: _submitting ? 'Criando...' : 'Criar sala',
-                    height: 36,
-                    onPressed: _submitting ? null : _submit,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EditMessageDialog extends StatefulWidget {
-  const _EditMessageDialog({required this.initialText});
-
-  final String initialText;
-
-  @override
-  State<_EditMessageDialog> createState() => _EditMessageDialogState();
-}
-
-class _EditMessageDialogState extends State<_EditMessageDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialText);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final trimmed = _controller.text.trim();
-    if (trimmed.isNotEmpty) {
-      Navigator.of(context).pop(trimmed);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Dialog(
-      backgroundColor: theme.panelSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.borderSubtle),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Editar mensagem',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              WellInput(
-                controller: _controller,
-                hintText: 'Digite a nova mensagem...',
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  AeroButton(
-                    label: 'Cancelar',
-                    variant: AeroButtonVariant.secondary,
-                    height: 34,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 8),
-                  AeroButton(
-                    label: 'Salvar',
-                    height: 34,
-                    onPressed: _submit,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ManageRoomDialog extends StatefulWidget {
-  const _ManageRoomDialog({
-    required this.initialName,
-    required this.initialDescription,
-  });
-
-  final String initialName;
-  final String initialDescription;
-
-  @override
-  State<_ManageRoomDialog> createState() => _ManageRoomDialogState();
-}
-
-class _ManageRoomDialogState extends State<_ManageRoomDialog> {
-  late final TextEditingController _nameCtrl;
-  late final TextEditingController _descCtrl;
-  late final TextEditingController _catCtrl;
-  bool _confirmingDelete = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameCtrl = TextEditingController(text: widget.initialName);
-    _descCtrl = TextEditingController(text: widget.initialDescription);
-    _catCtrl = TextEditingController(text: 'Geral');
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _descCtrl.dispose();
-    _catCtrl.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
-    Navigator.of(context).pop(<String, dynamic>{
-      'action': 'save',
-      'name': name,
-      'description': _descCtrl.text.trim(),
-      'category': _catCtrl.text.trim(),
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Dialog(
-      backgroundColor: theme.panelSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.borderSubtle),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Gerenciar sala',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Nome da sala',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _nameCtrl,
-                hintText: 'Nome da sala',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Descrição',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _descCtrl,
-                hintText: 'Descrição da sala',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Categoria',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              WellInput(
-                controller: _catCtrl,
-                hintText: 'Geral',
-                onSubmitted: (_) => _save(),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (_confirmingDelete)
-                      AeroButton(
-                        label: 'Confirmar exclusão',
-                        variant: AeroButtonVariant.ghost,
-                        height: 34,
-                        onPressed: () => Navigator.of(context).pop(
-                          <String, dynamic>{'action': 'delete'},
-                        ),
-                      )
-                    else
-                      TextButton(
-                        onPressed: () =>
-                            setState(() => _confirmingDelete = true),
-                        child: Text(
-                          'Excluir sala',
-                          style: TextStyle(
-                            color: theme.busyRed,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AeroButton(
-                          label: 'Cancelar',
-                          variant: AeroButtonVariant.secondary,
-                          height: 34,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 8),
-                        AeroButton(
-                          label: 'Salvar',
-                          height: 34,
-                          onPressed: _save,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ReportMessageDialog extends StatefulWidget {
-  const _ReportMessageDialog();
-
-  @override
-  State<_ReportMessageDialog> createState() => _ReportMessageDialogState();
-}
-
-class _ReportMessageDialogState extends State<_ReportMessageDialog> {
-  final TextEditingController _reasonCtrl = TextEditingController();
-  static const List<String> _presets = [
-    'Spam ou propaganda',
-    'Assédio ou ofensa',
-    'Conteúdo inadequado',
-  ];
-
-  @override
-  void dispose() {
-    _reasonCtrl.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final reason = _reasonCtrl.text.trim();
-    if (reason.isNotEmpty) {
-      Navigator.of(context).pop(reason);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SkyRippleTheme.of(context);
-    return Dialog(
-      backgroundColor: theme.panelSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.borderSubtle),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Denunciar mensagem',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Selecione ou descreva o motivo da denúncia:',
-                style: TextStyle(
-                  color: theme.textSecondary,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final preset in _presets)
-                    ActionChip(
-                      label: Text(
-                        preset,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onPressed: () {
-                        setState(() => _reasonCtrl.text = preset);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              WellInput(
-                controller: _reasonCtrl,
-                hintText: 'Descreva o motivo...',
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    AeroButton(
-                      label: 'Cancelar',
-                      variant: AeroButtonVariant.secondary,
-                      height: 34,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    AeroButton(
-                      label: 'Enviar denúncia',
-                      height: 34,
-                      onPressed: _submit,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return const FavoritesInspector();
   }
 }
