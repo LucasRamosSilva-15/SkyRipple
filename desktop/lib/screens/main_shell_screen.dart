@@ -451,15 +451,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
       onOnlineUsers: (ids) {
         if (!mounted) return;
         setState(() {
-          _onlineUserIds = ids.toSet();
+          _onlineUserIds = ids.map((e) => e.toString()).toSet();
           _directs = _directs.map((d) {
-            if (d.partnerId != null && _onlineUserIds.contains(d.partnerId)) {
-              return d.copyWith(
-                presence: UserPresence.online,
-                subtitle: 'Online agora',
-              );
-            }
-            return d;
+            final isOnline =
+                d.partnerId != null && _onlineUserIds.contains(d.partnerId);
+            return d.copyWith(
+              presence: isOnline ? UserPresence.online : UserPresence.offline,
+              subtitle: isOnline ? 'Online agora' : 'Offline',
+            );
           }).toList();
         });
       },
@@ -500,6 +499,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 );
                 if (!existsAfter) {
                   setState(() => _messages = [..._messages, decrypted]);
+                }
+                if (!decrypted.decryptFailed) {
+                  _refreshPeerE2ee(active.partnerId!);
                 }
               });
             } else {
@@ -609,6 +611,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
             return d;
           }).toList();
         });
+        if (isOnline) {
+          _refreshPeerE2ee(uid);
+        }
       },
       onNotification: (payload) {
         if (!mounted) return;
@@ -676,6 +681,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       if (initialSelected != null) {
         await _loadConversationDetails(initialSelected);
       }
+      _refreshAllDirectsE2ee(loadedDirects);
     } on AuthApiException catch (err) {
       if (!mounted) return;
       setState(() {
@@ -687,6 +693,58 @@ class _MainShellScreenState extends State<MainShellScreen> {
       setState(() {
         _loadingLists = false;
         _statusError = 'Não foi possível carregar conversas.';
+      });
+    }
+  }
+
+  Future<void> _refreshPeerE2ee(String peerId) async {
+    if (peerId.isEmpty) return;
+    final crypto = await _e2ee.getConversationCrypto(
+      userId: widget.user.id,
+      peerId: peerId,
+      chatClient: widget.chatClient,
+      apiUrl: widget.apiUrl,
+      token: widget.token,
+      refresh: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _directs = _directs.map((d) {
+        if (d.partnerId == peerId) {
+          return d.copyWith(isE2ee: crypto != null);
+        }
+        return d;
+      }).toList();
+      final active = _activeConversation;
+      if (active != null && !active.isRoom && active.partnerId == peerId) {
+        _activeCrypto = crypto;
+      }
+    });
+  }
+
+  Future<void> _refreshAllDirectsE2ee(List<ChatConversation> directs) async {
+    for (final d in directs) {
+      final peerId = d.partnerId ?? '';
+      if (peerId.isEmpty) continue;
+      final crypto = await _e2ee.getConversationCrypto(
+        userId: widget.user.id,
+        peerId: peerId,
+        chatClient: widget.chatClient,
+        apiUrl: widget.apiUrl,
+        token: widget.token,
+      );
+      if (!mounted) return;
+      final hasKey = crypto != null;
+      setState(() {
+        _directs = _directs.map((item) {
+          if (item.id == d.id) {
+            return item.copyWith(isE2ee: hasKey);
+          }
+          return item;
+        }).toList();
+        if (_selectedId == d.id) {
+          _activeCrypto = crypto;
+        }
       });
     }
   }
@@ -763,6 +821,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
           _hasMoreMessages = page.hasMore;
           _nextCursor = page.nextCursor;
           _loadingMessages = false;
+          _directs = _directs.map((d) {
+            if (d.id == conversationId) {
+              return d.copyWith(isE2ee: crypto != null);
+            }
+            return d;
+          }).toList();
           if (decryptedMessages.isNotEmpty) {
             final lastMsg = decryptedMessages.last;
             final nextTs = formatConversationRosterTimestamp(

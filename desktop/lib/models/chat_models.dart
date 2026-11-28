@@ -65,6 +65,7 @@ class ChatConversation {
     String? timestamp,
     UserPresence? presence,
     String? avatarUrl,
+    bool? isE2ee,
     int? unread,
     String? subtitle,
   }) {
@@ -76,7 +77,7 @@ class ChatConversation {
       isRoom: isRoom,
       presence: presence ?? this.presence,
       avatarUrl: avatarUrl ?? this.avatarUrl,
-      isE2ee: isE2ee,
+      isE2ee: isE2ee ?? this.isE2ee,
       unread: unread ?? this.unread,
       subtitle: subtitle ?? this.subtitle,
       partnerId: partnerId,
@@ -134,7 +135,7 @@ class ChatConversation {
       isRoom: false,
       presence: isOnline ? UserPresence.online : UserPresence.offline,
       avatarUrl: avatar,
-      isE2ee: true,
+      isE2ee: json['isE2ee'] == true,
       unread: (json['unread'] is num) ? (json['unread'] as num).toInt() : 0,
       subtitle: isOnline ? 'Online agora' : 'Offline',
       partnerId: (json['partnerId'] ?? partnerObj?['id'])?.toString(),
@@ -473,8 +474,7 @@ class RoomMember {
     } else if (rawRole == 'moderator' || rawRole == 'mod') {
       mappedRole = 'Mod';
     }
-    final isOnline =
-        json['online'] == true || userObj['status']?.toString() == 'active';
+    final isOnline = json['online'] == true || json['isOnline'] == true;
     return RoomMember(
       id: _firstNonEmpty([userObj['id'], json['user_id'], json['id']], ''),
       name: _firstNonEmpty([
@@ -520,7 +520,7 @@ class DirectoryUser {
         _emailLocalPart(json['email']),
       ], 'Usuário'),
       email: (json['email'] ?? '').toString(),
-      online: json['online'] == true || json['status']?.toString() == 'active',
+      online: json['online'] == true || json['isOnline'] == true,
       avatarUrl: _firstNonEmptyOrNull([
         json['avatar'],
         json['profilePhoto'],

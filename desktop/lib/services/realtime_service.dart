@@ -62,11 +62,46 @@ class SocketIoRealtimeClient implements RealtimeClient {
 
     socket.onConnect((_) {
       socket.emit('get_online_users');
+      socket.emit('request_online_users');
+    });
+
+    socket.onDisconnect((_) {
+      onOnlineUsers(const []);
+    });
+
+    socket.onConnectError((_) {
+      onOnlineUsers(const []);
     });
 
     socket.on('online_users_list', (data) {
       if (data is List) {
         onOnlineUsers(data.map((e) => e.toString()).toList());
+      }
+    });
+
+    socket.on('global_presence_updated', (data) {
+      if (data is Map && data['onlineUserIds'] is List) {
+        onOnlineUsers(
+          (data['onlineUserIds'] as List).map((e) => e.toString()).toList(),
+        );
+      }
+    });
+
+    socket.on('user_online', (data) {
+      if (data is Map && onUserPresenceChanged != null) {
+        final uid = (data['userId'] ?? '').toString();
+        if (uid.isNotEmpty) {
+          onUserPresenceChanged(uid, true);
+        }
+      }
+    });
+
+    socket.on('user_offline', (data) {
+      if (data is Map && onUserPresenceChanged != null) {
+        final uid = (data['userId'] ?? '').toString();
+        if (uid.isNotEmpty) {
+          onUserPresenceChanged(uid, false);
+        }
       }
     });
 
