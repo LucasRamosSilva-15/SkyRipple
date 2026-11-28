@@ -54,7 +54,6 @@ class ChatBubble extends StatelessWidget {
 
     final List<Color> gradientColors;
     final Color borderColor;
-    final Color highlightColor;
     final Color textColor;
 
     if (isSent) {
@@ -64,18 +63,15 @@ class ChatBubble extends StatelessWidget {
           Color.lerp(palette.main, Colors.black, 0.40)!,
         ];
         borderColor = const Color(0x29FFFFFF);
-        highlightColor = const Color(0x1AFFFFFF);
         textColor = const Color(0xFFF8FAFC);
       } else {
         gradientColors = [palette.hoverLight, palette.main];
         borderColor = palette.dark;
-        highlightColor = const Color(0x66FFFFFF);
         textColor = Colors.white;
       }
     } else {
       gradientColors = [theme.receivedBubbleTop, theme.receivedBubbleBottom];
       borderColor = theme.receivedBubbleBorder;
-      highlightColor = theme.receivedBubbleHighlight;
       textColor = theme.textPrimary;
     }
 
@@ -105,20 +101,9 @@ class ChatBubble extends StatelessWidget {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 12,
-              right: 12,
-              height: 1,
-              child: ColoredBox(color: highlightColor),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: _buildContent(theme, palette, textColor),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: _buildContent(theme, palette, textColor),
         ),
       ),
     );
