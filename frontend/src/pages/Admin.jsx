@@ -480,7 +480,6 @@ const Admin = () => {
         <div className="min-h-screen flex-1 w-full flex flex-col justify-between items-center bg-transparent">
             <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6 flex-1 animate-fade-in-up-1">
 
-                {/* 1. CABEÇALHO DO PAINEL (Stitch Layout) */}
                 <section className="aero-glass-card rounded-[24px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-3 flex-wrap">
@@ -516,7 +515,6 @@ const Admin = () => {
                     </div>
                 </section>
 
-                {/* 2. LINHA DE 4 CARDS DE MÉTRICAS (Stitch Layout) */}
                 <section aria-label="Métricas do Sistema" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch animate-fade-in-up-2">
                     <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">
                         <div className="flex items-center gap-4">
@@ -592,10 +590,8 @@ const Admin = () => {
                     </article>
                 </section>
 
-                {/* 3. ÁREA PRINCIPAL EM 2 COLUNAS ESTRITAMENTE ALINHADAS (Stitch Layout) */}
                 <section className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4 items-stretch flex-1 animate-fade-in-up-3">
 
-                    {/* COLUNA ESQUERDA (Largura fixa 250px — Card "Categorias") */}
                     <aside className="aero-glass-card rounded-2xl p-5 flex flex-col justify-between gap-5">
                         <div className="flex flex-col gap-4">
                             <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50 px-2">
@@ -657,10 +653,8 @@ const Admin = () => {
                         </div>
                     </aside>
 
-                    {/* COLUNA DIREITA (Tabela + Painel Lateral Contextual acoplado) */}
                     <div className="aero-glass-card rounded-2xl overflow-hidden flex flex-col xl:flex-row">
 
-                        {/* Área da Tabela */}
                         <div className="flex-1 flex flex-col min-w-0">
                             <div className="px-4 py-4 border-b border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
                                 <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-50">
@@ -891,7 +885,6 @@ const Admin = () => {
                             </div>
                         </div>
 
-                        {/* Painel Lateral Contextual acoplado à direita (largura 320px) */}
                         <aside className="w-full xl:w-[320px] shrink-0 border-t xl:border-t-0 xl:border-l border-slate-200/80 dark:border-slate-700/70 p-5 flex flex-col justify-between gap-5 bg-slate-50/70 dark:bg-slate-900/50">
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-center justify-between gap-2">
@@ -918,7 +911,6 @@ const Admin = () => {
 
                                 {selectedItem ? (
                                     <div className="flex flex-col gap-4">
-                                        {/* Card de Identificação Principal */}
                                         <div className="flex flex-col gap-1">
                                             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                                 {selectedItem.type === 'sala' ? 'Sala Selecionada' :
@@ -947,7 +939,6 @@ const Admin = () => {
 
                                         {(selectedItem.type === 'denuncia' || selectedItem.type === 'banimento' || selectedItem.type === 'feedback') && (
                                             <>
-                                                {/* Motivo / Assunto */}
                                                 <div className="flex flex-col gap-1.5">
                                                     <div className="flex items-center justify-between">
                                                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -1015,7 +1006,6 @@ const Admin = () => {
                                                     </div>
                                                 </div>
 
-                                                {/* Status & Gravidade */}
                                                 <div className="grid grid-cols-2 gap-2.5">
                                                     <div className="flex flex-col gap-1">
                                                         <div className="flex items-center justify-between">
@@ -1129,7 +1119,6 @@ const Admin = () => {
                                 )}
                             </div>
 
-                            {/* Botões Empilhados de Moderação (Stitch Layout) */}
                             <div className="flex flex-col gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-700/70">
                                 {selectedItem ? (
                                     selectedItem.type === 'sala' ? (
@@ -1201,7 +1190,6 @@ const Admin = () => {
                     </div>
                 </section>
 
-                {/* 4. RODAPÉ DISCRETO (Stitch Layout) */}
                 <footer className="pt-2 pb-1 flex flex-col gap-1.5 text-slate-600 dark:text-slate-400 text-[12px]">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <span>
@@ -1228,7 +1216,6 @@ const Admin = () => {
 
             </main>
 
-            {/* MODAL: MENSAGEM ORIGINAL */}
             {showMessageModal && selectedItem && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
                     <div className="aero-glass-card rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">
@@ -1272,7 +1259,6 @@ const Admin = () => {
                 </div>
             )}
 
-            {/* MODAL: IMAGENS / EVIDÊNCIAS */}
             {showImageModal && selectedItem && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                     <div className="aero-glass-card rounded-2xl w-full max-w-4xl p-6 flex flex-col gap-4 relative">
@@ -1342,7 +1328,6 @@ const Admin = () => {
                 </div>
             )}
 
-            {/* MODAL: CRIAR AVISO GLOBAL */}
             {showNoticeModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
                     <form onSubmit={handleSendGlobalNotice} className="aero-glass-card rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">

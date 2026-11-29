@@ -924,7 +924,6 @@
         animation: skeuo-shimmer 2s infinite linear;
     }
 
-    /* Stitch Admin Frosted Glass & Glossy Badges */
     .aero-glass-card {
         background: rgba(255, 255, 255, 0.88);
         backdrop-filter: blur(16px);

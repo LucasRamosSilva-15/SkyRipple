@@ -96,13 +96,11 @@ const Suporte = () => {
     const [faqOpen, setFaqOpen] = useState(0);
     const [showAllFaqs, setShowAllFaqs] = useState(false);
 
-    // Formulário de denúncia anônima
     const [reportTarget, setReportTarget] = useState('');
     const [reportReason, setReportReason] = useState('');
     const [reportSubmitting, setReportSubmitting] = useState(false);
     const [reportFeedback, setReportFeedback] = useState({ type: '', text: '' });
 
-    // Modal de Ticket de Suporte
     const [showTicketModal, setShowTicketModal] = useState(false);
     const [ticketSubject, setTicketSubject] = useState('');
     const [ticketCategory, setTicketCategory] = useState('Primeiros Passos');
@@ -235,7 +233,6 @@ const Suporte = () => {
         <div className="flex-1 w-full flex flex-col items-center min-h-[calc(100vh-64px)] relative z-1 bg-transparent">
             <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6 flex-1 animate-fade-in-up-1">
 
-                {/* 1. HERO COMPACTO DE BUSCA (Stitch Layout) */}
                 <section className="aero-glass-card rounded-[24px] px-6 py-6 flex flex-col items-center text-center gap-3">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60 text-[11px] font-semibold uppercase tracking-wider">
                         <FiTool size={12} />
@@ -284,7 +281,6 @@ const Suporte = () => {
                     </div>
                 </section>
 
-                {/* 2. GRADE DE 4 CATEGORIAS INTERATIVAS (Stitch Layout) */}
                 <section aria-label="Categorias de Suporte" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch animate-fade-in-up-2">
                     {CATEGORIES.map((cat) => {
                         const Icon = cat.icon;
@@ -317,13 +313,10 @@ const Suporte = () => {
                     })}
                 </section>
 
-                {/* 3. ÁREA PRINCIPAL EM 2 COLUNAS ESTRITAMENTE ALINHADAS (1fr + 380px) */}
                 <section className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 items-stretch animate-fade-in-up-3">
 
-                    {/* COLUNA ESQUERDA: Perguntas Frequentes + Relatar Usuário ou Sala */}
                     <div className="flex flex-col gap-4">
 
-                        {/* Card A — Perguntas Frequentes */}
                         <article className="aero-glass-card rounded-2xl p-6 flex flex-col gap-4">
                             <header className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-center gap-3">
@@ -393,7 +386,6 @@ const Suporte = () => {
                             )}
                         </article>
 
-                        {/* Card B — Relatar Usuário ou Sala */}
                         <article className="aero-glass-card rounded-2xl p-6 flex flex-col gap-4 flex-1">
                             <header className="flex items-start gap-3">
                                 <div className="admin-badge-red w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0">
@@ -464,10 +456,8 @@ const Suporte = () => {
                         </article>
                     </div>
 
-                    {/* COLUNA DIREITA (Sidebar Fixa 380px) */}
                     <aside className="flex flex-col gap-4 justify-between">
 
-                        {/* Card 1 — Status dos Servidores */}
                         <article className="aero-glass-card rounded-2xl p-5 flex flex-col gap-3">
                             <header className="flex items-center gap-3">
                                 <div className="admin-badge-blue w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0">
@@ -504,7 +494,6 @@ const Suporte = () => {
                             </div>
                         </article>
 
-                        {/* Card 2 — Transparência */}
                         <article className="aero-glass-card rounded-2xl p-5 flex flex-col gap-3">
                             <header className="flex items-center justify-between gap-2">
                                 <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50">
@@ -537,7 +526,6 @@ const Suporte = () => {
                             </ul>
                         </article>
 
-                        {/* Card 3 — Ainda precisa de ajuda? */}
                         <article className="aero-glass-card rounded-2xl p-5 flex flex-col items-center text-center gap-4 flex-1 justify-between">
                             <div className="flex flex-col items-center gap-2">
                                 <div className="admin-badge-blue w-12 h-12 rounded-full flex items-center justify-center text-white">
@@ -563,7 +551,6 @@ const Suporte = () => {
                     </aside>
                 </section>
 
-                {/* 4. RODAPÉ DISCRETO */}
                 <footer className="pt-2 pb-1 flex flex-col items-center gap-1 text-slate-600 dark:text-slate-400">
                     <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
                         <Link to="/sobre" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Documentação API</Link>
@@ -579,7 +566,6 @@ const Suporte = () => {
 
             </main>
 
-            {/* MODAL: ABRIR TICKET DE SUPORTE */}
             {showTicketModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
                     <form onSubmit={handleTicketSubmit} className="aero-glass-card rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">
