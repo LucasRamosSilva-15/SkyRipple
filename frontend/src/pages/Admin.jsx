@@ -1,11 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import {
-    FaDownload, FaGavel, FaExclamationCircle, FaUserSlash, FaBan,
-    FaCommentDots, FaSearch, FaEye, FaHammer,
-    FaMousePointer, FaInfoCircle, FaChartLine, FaUser, FaImage, FaTimes, FaUsers, FaDoorOpen, FaTrash, FaShieldAlt,
-    FaCopy, FaCheck, FaEdit
-} from 'react-icons/fa';
-import { FiBell, FiAlertTriangle } from 'react-icons/fi';
+    FiAlertCircle,
+    FiAlertTriangle,
+    FiBell,
+    FiCheck,
+    FiCheckCircle,
+    FiCopy,
+    FiDownload,
+    FiEdit2,
+    FiEye,
+    FiFlag,
+    FiImage,
+    FiInfo,
+    FiLayers,
+    FiMessageCircle,
+    FiMessageSquare,
+    FiSearch,
+    FiShield,
+    FiSlash,
+    FiTrash2,
+    FiTrendingUp,
+    FiUser,
+    FiUsers,
+    FiX
+} from 'react-icons/fi';
 
 const Admin = () => {
     const [activeTab, setActiveTab] = useState('denuncias');
@@ -13,6 +31,10 @@ const Admin = () => {
     const [selectedItem, setSelectedItem] = useState(null);
     const [showMessageModal, setShowMessageModal] = useState(false);
     const [showImageModal, setShowImageModal] = useState(false);
+    const [showNoticeModal, setShowNoticeModal] = useState(false);
+    const [noticeTitle, setNoticeTitle] = useState('');
+    const [noticeBody, setNoticeBody] = useState('');
+    const [noticeSentFeedback, setNoticeSentFeedback] = useState('');
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [filterSeverity, setFilterSeverity] = useState('Todas');
     const [filterTime, setFilterTime] = useState('Todos');
@@ -25,7 +47,7 @@ const Admin = () => {
     const [editedReason, setEditedReason] = useState('');
     const [isSavingStatus, setIsSavingStatus] = useState(false);
 
-    React.useEffect(() => {
+    useEffect(() => {
         const fetchStats = async () => {
             const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
             const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
@@ -38,13 +60,13 @@ const Admin = () => {
                     setGlobalStats(data);
                 }
             } catch (err) {
-                console.error("Erro ao buscar estatísticas:", err);
+                console.error('Erro ao buscar estatísticas:', err);
             }
         };
         fetchStats();
     }, []);
 
-    React.useEffect(() => {
+    useEffect(() => {
         const fetchData = async () => {
             setLoading(true);
             const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
@@ -64,9 +86,6 @@ const Admin = () => {
 
                 if (response.ok) {
                     let data = await response.json();
-                    console.log('--- ADMIN DATA DEBUG ---');
-                    console.log('Tab:', activeTab);
-                    console.log('Data Recebida:', data);
 
                     if (activeTab === 'banimentos') {
                         data = data.filter(u => u.status === 'Banido').map(u => ({ ...u, user: u.name, type: 'banimento', date: u.created_at }));
@@ -77,12 +96,11 @@ const Admin = () => {
                     } else if (activeTab === 'feedbacks') {
                         data = data.map(f => ({ ...f, date: f.created_at, type: 'feedback', user: f.user?.displayName || f.user?.name || 'Desconhecido' }));
                     } else if (activeTab === 'salas') {
-                        data = data.map(s => ({ ...s, date: s.created_at, usersCount: 0, type: 'sala' }));
+                        data = data.map(s => ({ ...s, date: s.created_at, usersCount: s.members_count ?? 0, type: 'sala' }));
                     }
 
                     setAdminData(prev => ({ ...prev, [activeTab]: data }));
                 } else if (response.status === 401 || response.status === 403) {
-                    console.error('--- ADMIN FETCH ERROR ---', response.status, await response.text());
                     localStorage.removeItem('admin_token');
                     alert('Sua sessão de administrador expirou (limite de 8 horas) ou é inválida. Por favor, faça login novamente para continuar.');
                     window.location.href = '/admin-login';
@@ -90,12 +108,20 @@ const Admin = () => {
                     console.error('--- ADMIN FETCH ERROR ---', response.status, await response.text());
                 }
             } catch (err) {
-                console.error("Erro ao buscar dados:", err);
+                console.error('Erro ao buscar dados:', err);
             }
             setLoading(false);
         };
         fetchData();
     }, [activeTab]);
+
+    useEffect(() => {
+        if (selectedItem) {
+            setEditedReason(selectedItem.reason || '');
+            setIsEditingReason(false);
+            setCopiedReason(false);
+        }
+    }, [selectedItem?.id]);
 
     const handleAction = async () => {
         if (!selectedItem) return;
@@ -103,9 +129,11 @@ const Admin = () => {
         const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
         try {
-            if (selectedItem.type === 'usuario' || selectedItem.type === 'banimento') {
+            if (selectedItem.type === 'usuario' || selectedItem.type === 'banimento' || selectedItem.type === 'denuncia') {
                 const newStatus = selectedItem.status === 'Banido' ? 'Ativo' : 'Banido';
-                const idToBan = selectedItem.type === 'banimento' ? selectedItem.user_id || selectedItem.id : selectedItem.id;
+                const idToBan = selectedItem.type === 'banimento'
+                    ? selectedItem.user_id || selectedItem.id
+                    : (selectedItem.user_id || selectedItem.id);
 
                 const res = await fetch(`${apiBaseUrl}/admin/users/${idToBan}/status`, {
                     method: 'PUT',
@@ -149,13 +177,6 @@ const Admin = () => {
             console.error('Erro na ação:', err);
         }
     };
-    useEffect(() => {
-        if (selectedItem) {
-            setEditedReason(selectedItem.reason || '');
-            setIsEditingReason(false);
-            setCopiedReason(false);
-        }
-    }, [selectedItem?.id]);
 
     const handleCopyReason = (text) => {
         if (!text) return;
@@ -267,6 +288,34 @@ const Admin = () => {
         });
     };
 
+    const handleExportReport = () => {
+        const payload = {
+            exportedAt: new Date().toISOString(),
+            stats: globalStats,
+            category: activeTab,
+            records: filteredData
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `skyripple-admin-${activeTab}-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const handleSendGlobalNotice = (e) => {
+        e.preventDefault();
+        if (!noticeTitle.trim() || !noticeBody.trim()) return;
+        setNoticeSentFeedback(`Aviso "${noticeTitle.trim()}" registrado para transmissão global.`);
+        setNoticeTitle('');
+        setNoticeBody('');
+        setTimeout(() => {
+            setNoticeSentFeedback('');
+            setShowNoticeModal(false);
+        }, 1500);
+    };
+
     const normalizeReportStatus = (status) => {
         if (!status) return 'Pendente';
         const s = String(status).trim().toLowerCase();
@@ -282,6 +331,14 @@ const Admin = () => {
         banimentos: 'Banimentos',
         feedbacks: 'Feedbacks'
     };
+
+    const categories = [
+        { id: 'denuncias', label: 'Denúncias', icon: FiFlag, count: adminData.denuncias?.length || globalStats.pending_reports || 0 },
+        { id: 'salas', label: 'Salas', icon: FiLayers, count: adminData.salas?.length || globalStats.active_rooms || 0 },
+        { id: 'usuarios', label: 'Usuários', icon: FiUser, count: adminData.usuarios?.length || globalStats.total_users || 0 },
+        { id: 'banimentos', label: 'Banimentos', icon: FiShield, count: adminData.banimentos?.length || globalStats.active_bans || 0 },
+        { id: 'feedbacks', label: 'Feedbacks', icon: FiMessageCircle, count: adminData.feedbacks?.length || 0 }
+    ];
 
     const normalizeStatus = (status) => {
         if (!status) return 'Ativo';
@@ -315,14 +372,24 @@ const Admin = () => {
         return type;
     };
 
+    const getInitials = (text) => {
+        const clean = String(text || 'SR').trim();
+        if (!clean) return 'SR';
+        const parts = clean.split(/\s+/);
+        if (parts.length >= 2) {
+            return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+        }
+        return clean.slice(0, 2).toUpperCase();
+    };
+
     const renderStatusBadge = (rawStatus) => {
         const status = normalizeStatus(rawStatus);
         const isPositive = status === 'Ativo' || status === 'Ativa' || status === 'Resolvido';
-        const isNegative = status === 'Banido' || status === 'Inativa';
+        const isNegative = status === 'Banido' || status === 'Inativa' || status === 'Descartado';
 
         if (isPositive) {
             return (
-                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     {status}
                 </span>
@@ -331,7 +398,7 @@ const Admin = () => {
 
         if (isNegative) {
             return (
-                <span className="bg-red-50 text-red-600 border border-red-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-red-950/40 dark:text-red-400 dark:border-red-800/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                <span className="bg-red-50 text-red-700 border border-red-200/80 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60 text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
                     {status}
                 </span>
@@ -339,9 +406,32 @@ const Admin = () => {
         }
 
         return (
-            <span className="bg-amber-50 text-amber-700 border border-amber-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span className="bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 {status}
+            </span>
+        );
+    };
+
+    const renderSeverityPill = (severity) => {
+        const sev = severity || 'Média';
+        if (sev === 'Extrema' || sev === 'Alta' || sev === 'Crítica') {
+            return (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300 text-[11px] font-semibold">
+                    {sev}
+                </span>
+            );
+        }
+        if (sev === 'Baixa' || sev === 'Leve') {
+            return (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 text-[11px] font-semibold">
+                    {sev}
+                </span>
+            );
+        }
+        return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[11px] font-semibold">
+                {sev}
             </span>
         );
     };
@@ -353,7 +443,8 @@ const Admin = () => {
         const nameMatch = item.user && item.user.toLowerCase().includes(s);
         const emailMatch = item.email && item.email.toLowerCase().includes(s);
         const roomNameMatch = item.name && item.name.toLowerCase().includes(s);
-        return nameMatch || emailMatch || roomNameMatch;
+        const reasonMatch = item.reason && item.reason.toLowerCase().includes(s);
+        return nameMatch || emailMatch || roomNameMatch || reasonMatch;
     });
 
     if (filterSeverity !== 'Todas') {
@@ -387,131 +478,203 @@ const Admin = () => {
 
     return (
         <div className="min-h-screen flex-1 w-full flex flex-col justify-between items-center bg-transparent">
-            <div className="w-full max-w-[1200px] px-4 py-8 md:py-10 animate-fade-in-up-1">
+            <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6 flex-1 animate-fade-in-up-1">
 
-                <div className="skeuo-card p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
-                    <div>
-                        <div className="flex items-center gap-3 mb-1">
-                            <h1 className="hero-title text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-50">
+                {/* 1. CABEÇALHO DO PAINEL (Stitch Layout) */}
+                <section className="aero-glass-card rounded-[24px] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <h1 className="hero-title text-2xl md:text-[28px] font-bold text-slate-900 dark:text-slate-50 tracking-tight">
                                 Painel Administrativo
                             </h1>
-                            <span className="bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-sm text-[11px] font-semibold px-2.5 py-1 rounded-xl uppercase tracking-wide">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60 text-[11px] font-semibold uppercase tracking-wider">
                                 Admin Global
                             </span>
                         </div>
-                        <p className="text-[14px] text-gray-500 dark:text-gray-400">
+                        <p className="text-[14px] text-slate-600 dark:text-slate-400">
                             Gerencie denúncias, usuários, salas e feedbacks do sistema.
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <button type="button" className="btn-secondary-glossy text-sm px-4 py-2 inline-flex items-center justify-center gap-2 cursor-pointer">
-                            <FaDownload size={12} className="text-slate-600 dark:text-slate-300" /> Exportar relatório
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <button
+                            type="button"
+                            onClick={handleExportReport}
+                            className="btn-secondary-glossy text-[13px] font-semibold px-4 py-2 inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <FiDownload size={14} className="text-slate-600 dark:text-slate-300" />
+                            <span>Exportar relatório</span>
                         </button>
                         <button
                             type="button"
-                            onClick={() => { setActiveTab('denuncias'); setFilterSeverity('Todas'); }}
-                            className="skeuo-btn text-sm px-4 py-2.5 inline-flex items-center justify-center gap-2 cursor-pointer"
+                            onClick={() => setShowNoticeModal(true)}
+                            className="skeuo-btn text-[13px] font-semibold px-4 py-2 inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
-                            <FaGavel size={12} /> Revisar denúncias
+                            <FiBell size={14} />
+                            <span>Criar Aviso Global</span>
                         </button>
                     </div>
-                </div>
+                </section>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 animate-fade-in-up-2">
-                    <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-5 relative overflow-hidden flex flex-col dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="skeuo-icon-badge">
-                                <FaUsers size={16} className="text-blue-500" />
+                {/* 2. LINHA DE 4 CARDS DE MÉTRICAS (Stitch Layout) */}
+                <section aria-label="Métricas do Sistema" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch animate-fade-in-up-2">
+                    <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                            <div className="admin-badge-blue w-12 h-12 rounded-full flex items-center justify-center text-white shrink-0">
+                                <FiUsers size={20} />
                             </div>
-                            <span className="bg-red-50 text-red-600 border border-red-200/80 dark:bg-red-500/20 dark:border-red-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-xs">
-                                <FaChartLine size={8} /> +12%
-                            </span>
-                        </div>
-                        <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-50 mb-1">{globalStats.total_users}</h2>
-                        <p className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">Usuários Totais</p>
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-400/5 dark:bg-blue-400/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
-                    </div>
-
-                    <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-5 relative overflow-hidden flex flex-col dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="skeuo-icon-badge">
-                                <FaDoorOpen size={16} className="text-purple-500" />
-                            </div>
-                            <span className="bg-red-50 text-red-600 border border-red-200/80 dark:bg-red-500/20 dark:border-red-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-xs">
-                                <FaChartLine size={8} /> +5
-                            </span>
-                        </div>
-                        <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-50 mb-1">{globalStats.active_rooms}</h2>
-                        <p className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">Salas Ativas</p>
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-purple-400/5 dark:bg-purple-400/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
-                    </div>
-
-                    <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-5 relative overflow-hidden flex flex-col dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="skeuo-icon-badge">
-                                <FaExclamationCircle size={16} className="text-red-500" />
-                            </div>
-                            <span className="bg-red-50 text-red-600 border border-red-200/80 dark:bg-red-500/20 dark:border-red-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-xs">
-                                <FaChartLine size={8} /> 15%
-                            </span>
-                        </div>
-                        <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-50 mb-1">{globalStats.pending_reports}</h2>
-                        <p className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">Denúncias pendentes</p>
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-red-400/5 dark:bg-red-400/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
-                    </div>
-
-                    <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-5 relative overflow-hidden flex flex-col dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="skeuo-icon-badge">
-                                <FaBan size={16} className="text-emerald-500" />
+                            <div>
+                                <div className="text-[28px] font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight">
+                                    {globalStats.total_users}
+                                </div>
+                                <p className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
+                                    Usuários Totais
+                                </p>
                             </div>
                         </div>
-                        <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-50 mb-1">{globalStats.active_bans}</h2>
-                        <p className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">Banimentos ativos</p>
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-400/5 dark:bg-emerald-400/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
-                    </div>
-                </div>
+                        <span className="self-start px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 tabular-nums">
+                            <FiTrendingUp size={10} /> +12%
+                        </span>
+                    </article>
 
-                <div className="skeuo-segmented-track inline-flex w-fit mb-6 overflow-x-auto max-w-full animate-fade-in-up-3">
-                    {['Salas', 'Usuários', 'Denúncias', 'Banimentos', 'Feedbacks'].map((tab) => {
-                        const tabId = tab.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, "");
-                        const isActive = activeTab === tabId;
-                        return (
+                    <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                            <div className="admin-badge-purple w-12 h-12 rounded-full flex items-center justify-center text-white shrink-0">
+                                <FiMessageSquare size={20} />
+                            </div>
+                            <div>
+                                <div className="text-[28px] font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight">
+                                    {globalStats.active_rooms}
+                                </div>
+                                <p className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
+                                    Salas Ativas
+                                </p>
+                            </div>
+                        </div>
+                        <span className="self-start px-2.5 py-1 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 text-[11px] font-semibold tabular-nums">
+                            +5
+                        </span>
+                    </article>
+
+                    <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                            <div className="admin-badge-red w-12 h-12 rounded-full flex items-center justify-center text-white shrink-0">
+                                <FiAlertCircle size={20} />
+                            </div>
+                            <div>
+                                <div className="text-[28px] font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight">
+                                    {globalStats.pending_reports}
+                                </div>
+                                <p className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
+                                    Denúncias pendentes
+                                </p>
+                            </div>
+                        </div>
+                        <span className="self-start px-2.5 py-1 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 text-[11px] font-semibold tabular-nums">
+                            15%
+                        </span>
+                    </article>
+
+                    <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                            <div className="admin-badge-green w-12 h-12 rounded-full flex items-center justify-center text-white shrink-0">
+                                <FiSlash size={20} />
+                            </div>
+                            <div>
+                                <div className="text-[28px] font-bold text-slate-900 dark:text-slate-50 tabular-nums leading-tight">
+                                    {globalStats.active_bans}
+                                </div>
+                                <p className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
+                                    Banimentos ativos
+                                </p>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                {/* 3. ÁREA PRINCIPAL EM 2 COLUNAS ESTRITAMENTE ALINHADAS (Stitch Layout) */}
+                <section className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4 items-stretch flex-1 animate-fade-in-up-3">
+
+                    {/* COLUNA ESQUERDA (Largura fixa 250px — Card "Categorias") */}
+                    <aside className="aero-glass-card rounded-2xl p-5 flex flex-col justify-between gap-5">
+                        <div className="flex flex-col gap-4">
+                            <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50 px-2">
+                                Categorias
+                            </h2>
+
+                            <nav aria-label="Categorias de Moderação" className="flex flex-col gap-1">
+                                {categories.map((cat) => {
+                                    const Icon = cat.icon;
+                                    const isActive = activeTab === cat.id;
+                                    return (
+                                        <button
+                                            key={cat.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setActiveTab(cat.id);
+                                                setSelectedItem(null);
+                                                setSearchTerm('');
+                                                setFilterSeverity('Todas');
+                                                setFilterTime('Todos');
+                                            }}
+                                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-semibold transition-colors duration-150 cursor-pointer ${
+                                                isActive
+                                                    ? 'admin-nav-pill-active text-white'
+                                                    : 'text-slate-600 dark:text-slate-300 hover:bg-sky-50/80 dark:hover:bg-slate-800/70'
+                                            }`}
+                                        >
+                                            <span className="flex items-center gap-2.5">
+                                                <Icon size={15} />
+                                                <span>{cat.label}</span>
+                                            </span>
+                                            <span
+                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                                                    isActive
+                                                        ? 'bg-white text-sky-700'
+                                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                                }`}
+                                            >
+                                                {cat.count}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </nav>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-col gap-2">
                             <button
-                                key={tabId}
                                 type="button"
                                 onClick={() => {
-                                    setActiveTab(tabId);
-                                    setSelectedItem(null);
-                                    setSearchTerm('');
-                                    setFilterSeverity('Todas');
-                                    setFilterTime('Todos');
+                                    setActiveTab('denuncias');
+                                    setFilterSeverity('Alta');
                                 }}
-                                className={`skeuo-segmented-item w-28 sm:w-32 flex-shrink-0 ${isActive ? 'skeuo-segmented-item-active' : ''
-                                    }`}
+                                className="btn-secondary-glossy w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-[13px] font-semibold text-red-700 dark:text-red-400 cursor-pointer"
                             >
-                                {tab}
+                                <FiAlertTriangle size={15} />
+                                <span>Denúncias críticas</span>
                             </button>
-                        );
-                    })}
-                </div>
+                        </div>
+                    </aside>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6 animate-fade-in-up-4">
+                    {/* COLUNA DIREITA (Tabela + Painel Lateral Contextual acoplado) */}
+                    <div className="aero-glass-card rounded-2xl overflow-hidden flex flex-col xl:flex-row">
 
-                    <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-6">
-                        <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-6 flex flex-col h-full dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                            <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 mb-6">
-                                <h3 className="text-[16px] font-bold text-gray-900 dark:text-gray-50 whitespace-nowrap">
+                        {/* Área da Tabela */}
+                        <div className="flex-1 flex flex-col min-w-0">
+                            <div className="px-4 py-4 border-b border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-50">
                                     Fila de {tabTitles[activeTab] || activeTab}
-                                </h3>
-                                <div className="flex flex-col sm:flex-row flex-wrap items-center gap-3 w-full 2xl:w-auto 2xl:justify-end">
+                                </h2>
+
+                                <div className="flex flex-wrap items-center gap-2">
                                     {(activeTab === 'denuncias' || activeTab === 'banimentos' || activeTab === 'feedbacks') && (
                                         <>
                                             <select
                                                 value={filterTime}
                                                 onChange={(e) => setFilterTime(e.target.value)}
-                                                className="bg-white/95 border border-slate-200/90 rounded-xl px-3.5 py-2 text-slate-800 text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all dark:bg-slate-800/90 dark:border-slate-700 dark:text-slate-200 dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)] cursor-pointer"
+                                                aria-label="Filtrar por tempo"
+                                                className="skeuo-admin-input rounded-xl pl-3 pr-7 py-1.5 text-[13px] text-slate-700 dark:text-slate-200 cursor-pointer"
                                             >
                                                 <option value="Todos">Tempo: Todos</option>
                                                 <option value="Hoje">Hoje</option>
@@ -522,7 +685,8 @@ const Admin = () => {
                                             <select
                                                 value={filterSeverity}
                                                 onChange={(e) => setFilterSeverity(e.target.value)}
-                                                className="bg-white/95 border border-slate-200/90 rounded-xl px-3.5 py-2 text-slate-800 text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all dark:bg-slate-800/90 dark:border-slate-700 dark:text-slate-200 dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)] cursor-pointer"
+                                                aria-label="Filtrar por gravidade"
+                                                className="skeuo-admin-input rounded-xl pl-3 pr-7 py-1.5 text-[13px] text-slate-700 dark:text-slate-200 cursor-pointer"
                                             >
                                                 <option value="Todas">Gravidade: Todas</option>
                                                 <option value="Extrema">Extrema</option>
@@ -533,136 +697,180 @@ const Admin = () => {
                                         </>
                                     )}
 
-                                    <div className="relative">
-                                        <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+                                    <div className="relative flex items-center">
+                                        <FiSearch className="absolute left-3 text-slate-400 pointer-events-none" size={14} />
                                         <input
-                                            type="text"
+                                            type="search"
                                             placeholder="Buscar..."
                                             value={searchTerm}
                                             onChange={(e) => setSearchTerm(e.target.value)}
-                                            className="bg-white/95 border border-slate-200/90 rounded-xl pl-9 pr-4 py-2 text-slate-800 text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all w-full sm:w-[220px] dark:bg-slate-800/90 dark:border-slate-700 dark:text-slate-200 dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]"
+                                            aria-label="Buscar na fila"
+                                            className="skeuo-admin-input rounded-full pl-9 pr-3 py-1.5 w-44 text-[13px] text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="overflow-x-auto overflow-y-auto max-h-[420px] skeuo-scrollbar rounded-xl border border-gray-100 dark:border-gray-800">
-                                <table className="w-full min-w-[580px] text-left border-collapse">
-                                    <thead className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs z-10 border-b-2 border-gray-200 dark:border-gray-700">
-                                        <tr className="text-gray-600 dark:text-gray-400">
+                            <div className="flex-1 overflow-x-auto overflow-y-auto max-h-[520px] skeuo-scrollbar">
+                                <table className="w-full min-w-[600px] text-left border-collapse">
+                                    <thead className="skeuo-table-head sticky top-0 z-10">
+                                        <tr>
                                             {activeTab === 'salas' && (
                                                 <>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Sala</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Dono</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Membros</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Status</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold text-right">Criada em</th>
+                                                    <th>Sala</th>
+                                                    <th>Dono</th>
+                                                    <th>Membros</th>
+                                                    <th>Status</th>
+                                                    <th className="text-right">Criada em</th>
                                                 </>
                                             )}
                                             {activeTab === 'usuarios' && (
                                                 <>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Usuário</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">E-mail</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Cargo</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Status</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold text-right">Cadastrado</th>
+                                                    <th>Usuário</th>
+                                                    <th>E-mail</th>
+                                                    <th>Cargo</th>
+                                                    <th>Status</th>
+                                                    <th className="text-right">Cadastrado</th>
                                                 </>
                                             )}
                                             {(activeTab === 'denuncias' || activeTab === 'banimentos' || activeTab === 'feedbacks') && (
                                                 <>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Usuário</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Motivo</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Gravidade</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold">Status</th>
-                                                    <th className="py-3 px-3 text-[12px] font-bold text-right">Data / Hora</th>
+                                                    <th>Usuário</th>
+                                                    <th>Motivo</th>
+                                                    <th>Gravidade</th>
+                                                    <th>Status</th>
+                                                    <th className="text-right">Data / Hora</th>
                                                 </>
                                             )}
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        {filteredData.length > 0 ? filteredData.map((item) => (
-                                            <tr
-                                                key={item.id}
-                                                onClick={() => setSelectedItem(item)}
-                                                className={`border-b border-gray-100 hover:bg-gray-50/80 dark:border-gray-800 dark:hover:bg-gray-800/40 transition-colors duration-150 cursor-pointer ${selectedItem?.id === item.id ? 'bg-sky-50/70 dark:bg-sky-950/30' : ''}`}
-                                            >
-                                                {activeTab === 'salas' && (
-                                                    <>
-                                                        <td className="py-3 px-3">
-                                                            <div className="flex items-center gap-2.5">
-                                                                <div className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 shrink-0">
-                                                                    <FaDoorOpen size={12} />
-                                                                </div>
-                                                                <div>
-                                                                    <span className="text-[13px] font-bold text-gray-700 dark:text-gray-300 block">{item.name}</span>
-                                                                    <span className="text-[10px] text-gray-500">{item.category}</span>
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                        <td className="py-3 px-3 text-[13px] text-blue-500 font-medium">{item.user}</td>
-                                                        <td className="py-3 px-3 text-[13px] text-gray-700 dark:text-gray-300">{item.usersCount} online</td>
-                                                        <td className="py-3 px-3">
-                                                            {renderStatusBadge(item.status)}
-                                                        </td>
-                                                        <td className="py-3 px-3 text-right text-[12px] text-gray-500 font-medium">
-                                                            {item.date ? new Date(item.date).toLocaleDateString() : '-'}
-                                                        </td>
-                                                    </>
-                                                )}
-
-                                                {activeTab === 'usuarios' && (
-                                                    <>
-                                                        <td className="py-3 px-3">
-                                                            <div className="flex items-center gap-2.5">
-                                                                <div className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 shrink-0">
-                                                                    <FaUser size={12} />
-                                                                </div>
-                                                                <span className="text-[13px] font-bold text-gray-700 dark:text-gray-300">{item.user}</span>
-                                                            </div>
-                                                        </td>
-                                                        <td className="py-3 px-3 text-[13px] text-gray-700 dark:text-gray-300">{item.email}</td>
-                                                        <td className="py-3 px-3 text-[13px] text-gray-700 dark:text-gray-300">{formatRole(item.role)}</td>
-                                                        <td className="py-3 px-3">
-                                                            {renderStatusBadge(item.status)}
-                                                        </td>
-                                                        <td className="py-3 px-3 text-right text-[12px] text-gray-500 font-medium">
-                                                            {item.date ? new Date(item.date).toLocaleDateString() : '-'}
-                                                        </td>
-                                                    </>
-                                                )}
-
-                                                {(activeTab === 'denuncias' || activeTab === 'banimentos' || activeTab === 'feedbacks') && (
-                                                    <>
-                                                        <td className="py-3 px-3">
-                                                            <div className="flex items-center gap-2.5">
-                                                                <div className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 shrink-0">
-                                                                    <FaUser size={12} />
-                                                                </div>
-                                                                <span className="text-[13px] font-bold text-gray-700 dark:text-gray-300">{item.user}</span>
-                                                            </div>
-                                                        </td>
-                                                        <td className="py-3 px-3 text-[13px] text-gray-700 dark:text-gray-300">{item.reason}</td>
-                                                        <td className="py-3 px-3">
-                                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex w-max items-center gap-1 ${item.severity === 'Alta' || item.severity === 'Extrema' ? 'bg-red-100 text-red-600 border border-red-200 dark:bg-red-600/20 dark:border-red-400/30' : 'bg-gray-100 text-gray-600 border border-gray-200 dark:bg-slate-800/20 dark:text-gray-400 dark:border-gray-500/30'}`}>
-                                                                {(item.severity === 'Alta' || item.severity === 'Extrema') && <div className="w-1.5 h-1.5 rounded-full bg-red-500"></div>}
-                                                                {item.severity}
-                                                            </span>
-                                                        </td>
-                                                        <td className="py-3 px-3">
-                                                            {renderStatusBadge(item.status)}
-                                                        </td>
-                                                        <td className="py-3 px-3 text-right text-[12px] text-gray-500 font-medium">
-                                                            {item.date ? new Date(item.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '-'}
-                                                        </td>
-                                                    </>
-                                                )}
-                                            </tr>
-                                        )) : (
+                                    <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
+                                        {loading ? (
                                             <tr>
-                                                <td colSpan="5" className="py-12 text-center">
+                                                <td colSpan={5} className="py-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
+                                                    Carregando registros...
+                                                </td>
+                                            </tr>
+                                        ) : filteredData.length > 0 ? filteredData.map((item) => {
+                                            const isSelected = selectedItem?.id === item.id;
+                                            return (
+                                                <tr
+                                                    key={item.id}
+                                                    onClick={() => setSelectedItem(item)}
+                                                    aria-selected={isSelected}
+                                                    className={`transition-colors duration-150 cursor-pointer ${
+                                                        isSelected
+                                                            ? 'bg-sky-50/90 dark:bg-sky-950/40'
+                                                            : 'hover:bg-sky-50/50 dark:hover:bg-slate-800/50'
+                                                    }`}
+                                                >
+                                                    {activeTab === 'salas' && (
+                                                        <>
+                                                            <td className="py-3.5 pl-5 pr-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="w-9 h-9 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex items-center justify-center shrink-0 text-[12px] font-bold">
+                                                                        {getInitials(item.name)}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                                                            {item.name}
+                                                                        </div>
+                                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                                            {item.category || 'Geral'}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3.5 px-3 text-[13px] text-sky-600 dark:text-sky-400 font-medium">
+                                                                {item.user || '-'}
+                                                            </td>
+                                                            <td className="py-3.5 px-3 text-[13px] text-slate-600 dark:text-slate-300 tabular-nums">
+                                                                {item.usersCount} online
+                                                            </td>
+                                                            <td className="py-3.5 px-3">
+                                                                {renderStatusBadge(item.status)}
+                                                            </td>
+                                                            <td className="py-3.5 pl-3 pr-5 text-right text-[12px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                                                {item.date ? new Date(item.date).toLocaleDateString() : '-'}
+                                                            </td>
+                                                        </>
+                                                    )}
+
+                                                    {activeTab === 'usuarios' && (
+                                                        <>
+                                                            <td className="py-3.5 pl-5 pr-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="w-9 h-9 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 flex items-center justify-center shrink-0 text-[12px] font-bold">
+                                                                        {getInitials(item.user)}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                                                            {item.user}
+                                                                        </div>
+                                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                                                                            #{item.id}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3.5 px-3 text-[13px] text-slate-600 dark:text-slate-300">
+                                                                {item.email}
+                                                            </td>
+                                                            <td className="py-3.5 px-3 text-[13px] text-slate-700 dark:text-slate-300">
+                                                                {formatRole(item.role)}
+                                                            </td>
+                                                            <td className="py-3.5 px-3">
+                                                                {renderStatusBadge(item.status)}
+                                                            </td>
+                                                            <td className="py-3.5 pl-3 pr-5 text-right text-[12px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                                                {item.date ? new Date(item.date).toLocaleDateString() : '-'}
+                                                            </td>
+                                                        </>
+                                                    )}
+
+                                                    {(activeTab === 'denuncias' || activeTab === 'banimentos' || activeTab === 'feedbacks') && (
+                                                        <>
+                                                            <td className="py-3.5 pl-5 pr-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-[12px] font-bold ${
+                                                                        item.severity === 'Extrema' || item.severity === 'Alta'
+                                                                            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                                                                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                                                    }`}>
+                                                                        {getInitials(item.user)}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                                                            {item.user}
+                                                                        </div>
+                                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                                                                            #{item.id}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3.5 px-3 text-[13px] text-slate-600 dark:text-slate-300 max-w-[240px] truncate">
+                                                                {item.reason || '-'}
+                                                            </td>
+                                                            <td className="py-3.5 px-3">
+                                                                {renderSeverityPill(item.severity)}
+                                                            </td>
+                                                            <td className="py-3.5 px-3">
+                                                                {renderStatusBadge(item.status)}
+                                                            </td>
+                                                            <td className="py-3.5 pl-3 pr-5 text-right text-[12px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                                                {item.date ? new Date(item.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '-'}
+                                                            </td>
+                                                        </>
+                                                    )}
+                                                </tr>
+                                            );
+                                        }) : (
+                                            <tr>
+                                                <td colSpan={5} className="py-12 text-center">
                                                     <div className="flex flex-col items-center justify-center">
-                                                        <div className="w-12 h-12 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_2px_6px_rgba(0,0,0,0.04)] flex items-center justify-center text-slate-400 dark:text-slate-500 mb-3">
-                                                            <FaInfoCircle size={20} />
+                                                        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 mb-3">
+                                                            <FiInfo size={20} />
                                                         </div>
                                                         <p className="text-[13px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                                                             {activeTab === 'denuncias' ? 'Nenhuma denúncia registrada de momento.' :
@@ -682,319 +890,378 @@ const Admin = () => {
                                 </table>
                             </div>
                         </div>
-                    </div>
 
-                    <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-6">
-                        <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-6 flex flex-col min-h-[360px] dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-[16px] font-bold text-gray-900 dark:text-gray-50">Detalhes da Seleção</h3>
-                                {selectedItem && (
-                                    <button
-                                        onClick={() => setSelectedItem(null)}
-                                        className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-1 rounded-md transition-colors cursor-pointer"
-                                        title="Limpar seleção"
-                                        aria-label="Limpar seleção"
-                                    >
-                                        <FaTimes size={14} />
-                                    </button>
-                                )}
-                            </div>
-
-                            {selectedItem ? (
-                                <div className="flex-1 flex flex-col pt-1 animate-fade-in-up-1">
-                                    <div className="flex items-center justify-between gap-3 mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 shrink-0">
-                                                {selectedItem.type === 'sala' ? <FaDoorOpen size={16} /> : <FaUser size={16} />}
-                                            </div>
-                                            <div>
-                                                <h4 className="text-[16px] font-bold text-gray-900 dark:text-gray-50 leading-tight">
-                                                    {selectedItem.name || selectedItem.user}
-                                                </h4>
-                                                <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                                                    {formatType(selectedItem.type)} #{selectedItem.id}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div className="text-right text-[11px] text-gray-500 bg-slate-50/80 border border-slate-200/80 rounded-xl px-2.5 py-1 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                            <span className="block font-bold text-[9px] uppercase tracking-wider text-gray-400">Registro</span>
-                                            {selectedItem.date ? new Date(selectedItem.date).toLocaleDateString() : '-'}
-                                        </div>
+                        {/* Painel Lateral Contextual acoplado à direita (largura 320px) */}
+                        <aside className="w-full xl:w-[320px] shrink-0 border-t xl:border-t-0 xl:border-l border-slate-200/80 dark:border-slate-700/70 p-5 flex flex-col justify-between gap-5 bg-slate-50/70 dark:bg-slate-900/50">
+                            <div className="flex flex-col gap-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50">
+                                        Detalhes da Seleção
+                                    </h3>
+                                    <div className="flex items-center gap-2">
+                                        {selectedItem && (selectedItem.type === 'denuncia' || selectedItem.type === 'banimento' || selectedItem.type === 'feedback') && (
+                                            renderSeverityPill(selectedItem.severity)
+                                        )}
+                                        {selectedItem && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedItem(null)}
+                                                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md transition-colors cursor-pointer"
+                                                title="Limpar seleção"
+                                                aria-label="Limpar seleção"
+                                            >
+                                                <FiX size={15} />
+                                            </button>
+                                        )}
                                     </div>
+                                </div>
 
-                                    {(selectedItem.type === 'denuncia' || selectedItem.type === 'banimento' || selectedItem.type === 'feedback') && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px] text-gray-700 dark:text-gray-300 mb-4">
-                                            <div className="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <div className="flex items-center justify-between mb-1.5">
-                                                    <strong className="block text-[10px] text-gray-400 uppercase tracking-wide">Motivo / Assunto</strong>
-                                                    <div className="flex items-center gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleCopyReason(selectedItem.reason)}
-                                                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 font-medium transition-colors cursor-pointer"
-                                                            title="Copiar motivo"
-                                                        >
-                                                            {copiedReason ? <FaCheck size={10} className="text-emerald-500" /> : <FaCopy size={10} />}
-                                                            <span>{copiedReason ? 'Copiado!' : 'Copiar'}</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                if (isEditingReason) {
-                                                                    setIsEditingReason(false);
-                                                                } else {
-                                                                    setEditedReason(selectedItem.reason || '');
-                                                                    setIsEditingReason(true);
-                                                                }
-                                                            }}
-                                                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 font-medium transition-colors cursor-pointer"
-                                                        >
-                                                            <FaEdit size={10} />
-                                                            <span>{isEditingReason ? 'Cancelar' : 'Editar'}</span>
-                                                        </button>
+                                {selectedItem ? (
+                                    <div className="flex flex-col gap-4">
+                                        {/* Card de Identificação Principal */}
+                                        <div className="flex flex-col gap-1">
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                {selectedItem.type === 'sala' ? 'Sala Selecionada' :
+                                                    selectedItem.type === 'denuncia' ? 'Usuário Denunciado' :
+                                                        formatType(selectedItem.type)}
+                                            </span>
+                                            <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <div className="w-9 h-9 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 flex items-center justify-center shrink-0 text-[12px] font-bold">
+                                                        {getInitials(selectedItem.name || selectedItem.user)}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                                            {selectedItem.name || selectedItem.user}
+                                                        </div>
+                                                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                                            #{selectedItem.id}
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                {isEditingReason ? (
-                                                    <div className="mt-1 flex flex-col gap-2">
-                                                        <textarea
-                                                            value={editedReason}
-                                                            onChange={(e) => setEditedReason(e.target.value)}
-                                                            rows={2}
-                                                            className="bg-white/95 border border-slate-200/90 rounded-xl px-3.5 py-2 text-slate-800 text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all w-full resize-none dark:bg-slate-800/90 dark:border-slate-700 dark:text-slate-200 dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)]"
-                                                            placeholder="Editar motivo..."
-                                                        />
-                                                        <div className="flex justify-end gap-2">
+                                                <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                                                    {selectedItem.date ? new Date(selectedItem.date).toLocaleDateString() : '-'}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {(selectedItem.type === 'denuncia' || selectedItem.type === 'banimento' || selectedItem.type === 'feedback') && (
+                                            <>
+                                                {/* Motivo / Assunto */}
+                                                <div className="flex flex-col gap-1.5">
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                            Motivo / Assunto
+                                                        </span>
+                                                        <div className="flex items-center gap-2">
                                                             <button
                                                                 type="button"
-                                                                onClick={() => setIsEditingReason(false)}
-                                                                className="btn-secondary-glossy text-xs px-2.5 py-1 cursor-pointer"
+                                                                onClick={() => handleCopyReason(selectedItem.reason)}
+                                                                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 font-medium cursor-pointer"
                                                             >
-                                                                Cancelar
+                                                                {copiedReason ? <FiCheck size={11} className="text-emerald-500" /> : <FiCopy size={11} />}
+                                                                <span>{copiedReason ? 'Copiado!' : 'Copiar'}</span>
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                onClick={handleSaveReason}
-                                                                className="skeuo-btn text-xs px-3 py-1.5 inline-flex items-center justify-center gap-1 cursor-pointer"
+                                                                onClick={() => {
+                                                                    if (isEditingReason) {
+                                                                        setIsEditingReason(false);
+                                                                    } else {
+                                                                        setEditedReason(selectedItem.reason || '');
+                                                                        setIsEditingReason(true);
+                                                                    }
+                                                                }}
+                                                                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 font-medium cursor-pointer"
                                                             >
-                                                                Salvar
+                                                                <FiEdit2 size={11} />
+                                                                <span>{isEditingReason ? 'Cancelar' : 'Editar'}</span>
                                                             </button>
                                                         </div>
                                                     </div>
-                                                ) : (
-                                                    <p className="font-medium text-slate-800 dark:text-slate-200 text-[12px] break-words leading-relaxed">
-                                                        {selectedItem.reason || 'Sem motivo informado'}
-                                                    </p>
+
+                                                    <div className="skeuo-well rounded-xl p-3">
+                                                        {isEditingReason ? (
+                                                            <div className="flex flex-col gap-2">
+                                                                <textarea
+                                                                    value={editedReason}
+                                                                    onChange={(e) => setEditedReason(e.target.value)}
+                                                                    rows={2}
+                                                                    className="skeuo-admin-input rounded-lg px-2.5 py-1.5 text-[13px] w-full resize-none"
+                                                                    placeholder="Editar motivo..."
+                                                                />
+                                                                <div className="flex justify-end gap-2">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setIsEditingReason(false)}
+                                                                        className="btn-secondary-glossy text-xs px-2.5 py-1 cursor-pointer"
+                                                                    >
+                                                                        Cancelar
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={handleSaveReason}
+                                                                        className="skeuo-btn text-xs px-3 py-1 cursor-pointer"
+                                                                    >
+                                                                        Salvar
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-[13px] text-slate-800 dark:text-slate-200 break-words leading-relaxed">
+                                                                {selectedItem.reason || 'Sem motivo informado'}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* Status & Gravidade */}
+                                                <div className="grid grid-cols-2 gap-2.5">
+                                                    <div className="flex flex-col gap-1">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                                Status
+                                                            </span>
+                                                            {isSavingStatus && <span className="text-[10px] text-sky-500 animate-pulse">Salvando...</span>}
+                                                        </div>
+                                                        <select
+                                                            value={normalizeReportStatus(selectedItem.status)}
+                                                            onChange={(e) => handleStatusChange(e.target.value)}
+                                                            disabled={isSavingStatus}
+                                                            className="skeuo-admin-input rounded-xl px-2.5 py-2 text-[12px] font-semibold cursor-pointer"
+                                                        >
+                                                            <option value="Pendente">Pendente</option>
+                                                            <option value="Resolvido">Resolvido</option>
+                                                            <option value="Descartado">Descartado</option>
+                                                        </select>
+                                                    </div>
+
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                            Gravidade
+                                                        </span>
+                                                        <select
+                                                            value={selectedItem.severity || 'Média'}
+                                                            onChange={(e) => handleSeverityChange(e.target.value)}
+                                                            className="skeuo-admin-input rounded-xl px-2.5 py-2 text-[12px] font-semibold cursor-pointer"
+                                                        >
+                                                            <option value="Baixa">Baixa</option>
+                                                            <option value="Média">Média</option>
+                                                            <option value="Alta">Alta</option>
+                                                            <option value="Extrema">Extrema</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                {(selectedItem.type === 'denuncia' || selectedItem.type === 'feedback') && (
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowMessageModal(true)}
+                                                            className="btn-secondary-glossy text-[12px] font-semibold px-3 py-2 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                                        >
+                                                            <FiMessageSquare size={13} className="text-sky-600 dark:text-sky-400" />
+                                                            <span>Mensagem</span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setCurrentImageIndex(0); setShowImageModal(true); }}
+                                                            className="btn-secondary-glossy text-[12px] font-semibold px-3 py-2 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                                        >
+                                                            <FiImage size={13} className="text-purple-600 dark:text-purple-400" />
+                                                            <span>Imagens</span>
+                                                        </button>
+                                                    </div>
                                                 )}
-                                            </div>
+                                            </>
+                                        )}
 
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80 flex flex-col justify-between">
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <strong className="block text-[10px] text-gray-400 uppercase tracking-wide">Status</strong>
-                                                    {isSavingStatus && <span className="text-[10px] text-sky-500 animate-pulse font-medium">Salvando...</span>}
+                                        {selectedItem.type === 'usuario' && (
+                                            <div className="flex flex-col gap-2.5 text-[12px]">
+                                                <div className="skeuo-well rounded-xl p-3">
+                                                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">E-mail</span>
+                                                    <span className="font-medium text-slate-800 dark:text-slate-200 break-all">{selectedItem.email}</span>
                                                 </div>
-                                                <select
-                                                    value={normalizeReportStatus(selectedItem.status)}
-                                                    onChange={(e) => handleStatusChange(e.target.value)}
-                                                    disabled={isSavingStatus}
-                                                    className={`w-full text-xs font-semibold rounded-xl py-2 px-3 border border-slate-200/90 shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all ${normalizeReportStatus(selectedItem.status) === 'Resolvido'
-                                                        ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
-                                                        : normalizeReportStatus(selectedItem.status) === 'Descartado'
-                                                            ? 'bg-red-50/90 text-red-800 border-red-300/80 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60'
-                                                            : 'bg-amber-50/90 text-amber-800 border-amber-300/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
-                                                        }`}
-                                                >
-                                                    <option value="Pendente">Pendente</option>
-                                                    <option value="Resolvido">Resolvido</option>
-                                                    <option value="Descartado">Descartado</option>
-                                                </select>
-                                            </div>
-
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80 flex flex-col justify-between">
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <strong className="block text-[10px] text-gray-400 uppercase tracking-wide">Gravidade</strong>
-                                                    <span className={`w-2 h-2 rounded-full ${selectedItem.severity === 'Extrema' ? 'bg-red-500 animate-ping' :
-                                                        selectedItem.severity === 'Alta' ? 'bg-orange-500' :
-                                                            selectedItem.severity === 'Baixa' ? 'bg-emerald-500' : 'bg-amber-500'
-                                                        }`} />
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div className="skeuo-well rounded-xl p-3">
+                                                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">Cargo</span>
+                                                        <span className="font-medium text-slate-800 dark:text-slate-200">{formatRole(selectedItem.role)}</span>
+                                                    </div>
+                                                    <div className="skeuo-well rounded-xl p-3">
+                                                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">Status</span>
+                                                        {renderStatusBadge(selectedItem.status)}
+                                                    </div>
                                                 </div>
-                                                <select
-                                                    value={selectedItem.severity || 'Média'}
-                                                    onChange={(e) => handleSeverityChange(e.target.value)}
-                                                    className={`w-full text-xs font-semibold rounded-xl py-2 px-3 border border-slate-200/90 shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all ${selectedItem.severity === 'Extrema'
-                                                        ? 'bg-red-50/90 text-red-700 border-red-300/80 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60'
-                                                        : selectedItem.severity === 'Alta'
-                                                            ? 'bg-orange-50/90 text-orange-700 border-orange-300/80 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60'
-                                                            : selectedItem.severity === 'Baixa'
-                                                                ? 'bg-emerald-50/90 text-emerald-700 border-emerald-300/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
-                                                                : 'bg-amber-50/90 text-amber-700 border-amber-300/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
-                                                        }`}
-                                                >
-                                                    <option value="Baixa">Baixa</option>
-                                                    <option value="Média">Média</option>
-                                                    <option value="Alta">Alta</option>
-                                                    <option value="Extrema">Extrema</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {selectedItem.type === 'usuario' && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px] text-gray-700 dark:text-gray-300 mb-4">
-                                            <div className="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">E-mail</strong>
-                                                <span className="font-medium text-slate-800 dark:text-slate-200 break-all">{selectedItem.email}</span>
-                                            </div>
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">Cargo</strong>
-                                                <span className="font-medium text-slate-800 dark:text-slate-200">{formatRole(selectedItem.role)}</span>
-                                            </div>
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">Status da Conta</strong>
-                                                {renderStatusBadge(selectedItem.status)}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {selectedItem.type === 'sala' && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px] text-gray-700 dark:text-gray-300 mb-4">
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">Dono</strong>
-                                                <span className="font-medium text-slate-800 dark:text-slate-200">{selectedItem.user}</span>
-                                            </div>
-                                            <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">Categoria</strong>
-                                                <span className="font-medium text-slate-800 dark:text-slate-200">{selectedItem.category}</span>
-                                            </div>
-                                            <div className="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 shadow-xs dark:bg-slate-800/50 dark:border-slate-700/80">
-                                                <strong className="block text-[10px] text-gray-400 uppercase tracking-wide mb-1">Status</strong>
-                                                {renderStatusBadge(selectedItem.status)}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="mt-auto pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2">
-                                        {(selectedItem.type === 'denuncia' || selectedItem.type === 'feedback') && (
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => setShowMessageModal(true)}
-                                                    className="btn-secondary-glossy text-sm px-4 py-2 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer"
-                                                >
-                                                    <FaCommentDots size={12} className="text-sky-500" /> Mensagem
-                                                </button>
-                                                <button
-                                                    onClick={() => { setCurrentImageIndex(0); setShowImageModal(true); }}
-                                                    className="btn-secondary-glossy text-sm px-4 py-2 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer"
-                                                >
-                                                    <FaImage size={12} className="text-purple-500" /> Imagens
-                                                </button>
                                             </div>
                                         )}
 
-                                        <div className="flex gap-2">
-                                            {selectedItem.type === 'sala' ? (
-                                                <>
-                                                    <button className="skeuo-btn text-sm px-4 py-2.5 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer">
-                                                        <FaEye size={12} /> Inspecionar
-                                                    </button>
-                                                    <button
-                                                        onClick={handleAction}
-                                                        className="skeuo-btn-danger text-sm px-4 py-2.5 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer"
-                                                    >
-                                                        <FaTrash size={12} /> Apagar Sala
-                                                    </button>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <button className="skeuo-btn text-sm px-4 py-2.5 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer">
-                                                        <FaEye size={12} /> Inspecionar
-                                                    </button>
-                                                    <button
-                                                        onClick={handleAction}
-                                                        className="skeuo-btn-danger text-sm px-4 py-2.5 flex-1 inline-flex items-center justify-center gap-2 cursor-pointer"
-                                                    >
-                                                        <FaHammer size={12} /> {selectedItem.status === 'Banido' ? 'Desbanir' : (selectedItem.type === 'usuario' ? 'Banir Usuário' : 'Punir')}
-                                                    </button>
-                                                </>
-                                            )}
+                                        {selectedItem.type === 'sala' && (
+                                            <div className="flex flex-col gap-2.5 text-[12px]">
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div className="skeuo-well rounded-xl p-3">
+                                                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">Dono</span>
+                                                        <span className="font-medium text-slate-800 dark:text-slate-200">{selectedItem.user || '-'}</span>
+                                                    </div>
+                                                    <div className="skeuo-well rounded-xl p-3">
+                                                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">Categoria</span>
+                                                        <span className="font-medium text-slate-800 dark:text-slate-200">{selectedItem.category || 'Geral'}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="skeuo-well rounded-xl p-3 flex items-center justify-between">
+                                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</span>
+                                                    {renderStatusBadge(selectedItem.status)}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-3">
+                                        <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex items-center justify-center text-sky-500 dark:text-sky-400 mb-3">
+                                            <FiInfo size={20} />
                                         </div>
+                                        <h4 className="text-[14px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                                            Nenhum item selecionado
+                                        </h4>
+                                        <p className="text-[12px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                            Selecione uma linha da fila ao lado para inspecionar os detalhes e executar ações administrativas.
+                                        </p>
                                     </div>
-                                </div>
-                            ) : (
-                                <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4">
-                                    <div className="w-14 h-14 rounded-2xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-[0_4px_12px_rgba(0,0,0,0.05)] flex items-center justify-center text-sky-500 dark:text-sky-400 mb-3">
-                                        <FaInfoCircle size={22} />
-                                    </div>
-                                    <h4 className="text-[14px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                                        Nenhum item selecionado
-                                    </h4>
-                                    <p className="text-[12px] text-slate-500 dark:text-slate-400 max-w-[260px] leading-relaxed">
-                                        Selecione uma linha da fila ao lado para inspecionar os detalhes e executar ações administrativas.
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="bg-white/90 backdrop-blur-md border border-white/60 shadow-[0_10px_30px_rgba(0,102,204,0.08)] rounded-2xl p-5 flex flex-col dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
-                            <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-50 mb-3">Ações Rápidas</h3>
-                            <div className="flex flex-col gap-2.5">
-                                <button className="btn-secondary-glossy text-sm p-3.5 flex items-center gap-3 cursor-pointer text-left w-full group">
-                                    <FiBell className="text-blue-500 dark:text-blue-400 shrink-0 group-hover:scale-110 transition-transform" size={17} />
-                                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200">Criar aviso global</span>
-                                </button>
-
-                                <button
-                                    onClick={() => { setActiveTab('denuncias'); setFilterSeverity('Alta'); }}
-                                    className="btn-secondary-glossy text-sm p-3.5 flex items-center gap-3 cursor-pointer text-left w-full group"
-                                >
-                                    <FiAlertTriangle className="text-red-500 dark:text-red-400 shrink-0 group-hover:scale-110 transition-transform" size={17} />
-                                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200">Denúncias críticas</span>
-                                </button>
+                                )}
                             </div>
-                        </div>
+
+                            {/* Botões Empilhados de Moderação (Stitch Layout) */}
+                            <div className="flex flex-col gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-700/70">
+                                {selectedItem ? (
+                                    selectedItem.type === 'sala' ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowMessageModal(true)}
+                                                className="skeuo-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                            >
+                                                <FiEye size={14} />
+                                                <span>Inspecionar</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleAction}
+                                                className="skeuo-btn-danger w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                            >
+                                                <FiTrash2 size={14} />
+                                                <span>Apagar Sala</span>
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {(selectedItem.type === 'denuncia' || selectedItem.type === 'feedback') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleStatusChange('Resolvido')}
+                                                    disabled={isSavingStatus}
+                                                    className="btn-secondary-glossy w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                                >
+                                                    <FiCheckCircle size={14} />
+                                                    <span>Manter / Resolver</span>
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowMessageModal(true)}
+                                                className="skeuo-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                            >
+                                                <FiEye size={14} />
+                                                <span>Inspecionar</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleAction}
+                                                className="skeuo-btn-danger w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                            >
+                                                <FiSlash size={14} />
+                                                <span>
+                                                    {selectedItem.status === 'Banido'
+                                                        ? 'Desbanir'
+                                                        : (selectedItem.type === 'usuario' ? 'Banir Usuário' : 'Punir')}
+                                                </span>
+                                            </button>
+                                        </>
+                                    )
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowNoticeModal(true)}
+                                        className="btn-secondary-glossy w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold cursor-pointer"
+                                    >
+                                        <FiBell size={14} className="text-sky-600 dark:text-sky-400" />
+                                        <span>Criar aviso global</span>
+                                    </button>
+                                )}
+                            </div>
+                        </aside>
                     </div>
+                </section>
 
-                </div>
+                {/* 4. RODAPÉ DISCRETO (Stitch Layout) */}
+                <footer className="pt-2 pb-1 flex flex-col gap-1.5 text-slate-600 dark:text-slate-400 text-[12px]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                            Administrador: <strong className="font-semibold text-slate-900 dark:text-slate-100">SkyMaster</strong>
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>Status: <strong className="font-semibold text-emerald-700 dark:text-emerald-400">Online</strong></span>
+                        </span>
+                        <span className="tabular-nums">
+                            Última atualização: <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                                {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </strong>
+                        </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <a href="/sobre" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Documentação API</a>
+                        <span aria-hidden="true">•</span>
+                        <a href="/sobre" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Termos de Uso</a>
+                        <span aria-hidden="true">•</span>
+                        <a href="/sobre" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">Política de Privacidade</a>
+                    </div>
+                </footer>
 
-                <div className="border-t border-white/40 dark:border-white/10 text-slate-600 dark:text-slate-400 pt-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs animate-fade-in-up-5">
-                    <p>Administrador: <span className="font-semibold text-slate-800 dark:text-slate-100">SkyMaster</span></p>
-                    <p className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span> Status: Online
-                    </p>
-                    <p className="text-slate-500 dark:text-slate-400">
-                        Última atualização: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                </div>
+            </main>
 
-            </div>
-
+            {/* MODAL: MENSAGEM ORIGINAL */}
             {showMessageModal && selectedItem && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in-up-1">
-                    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-white/60 dark:border-slate-800 shadow-[0_10px_30px_rgba(0,102,204,0.12)] rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+                    <div className="aero-glass-card rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">
                         <button
+                            type="button"
                             onClick={() => setShowMessageModal(false)}
-                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer"
+                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            aria-label="Fechar modal"
                         >
-                            <FaTimes size={18} />
+                            <FiX size={18} />
                         </button>
 
-                        <div className="flex items-center gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
-                            <div className="w-10 h-10 rounded-full bg-blue-50/80 border border-blue-200/60 dark:bg-slate-800/80 dark:border-slate-700/60 shadow-xs flex items-center justify-center shrink-0">
-                                <FaCommentDots className="text-blue-500" size={16} />
+                        <div className="flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-4">
+                            <div className="w-10 h-10 rounded-full bg-sky-50 border border-sky-200/60 dark:bg-slate-800 dark:border-slate-700 flex items-center justify-center shrink-0">
+                                <FiMessageSquare className="text-sky-500" size={16} />
                             </div>
                             <div>
-                                <h3 className="text-[18px] font-bold text-gray-900 dark:text-gray-50">Mensagem Original</h3>
-                                <p className="text-[12px] text-gray-500 dark:text-gray-400">Referente a <span className="font-bold">{selectedItem.name || selectedItem.user}</span></p>
+                                <h3 className="text-[18px] font-bold text-slate-900 dark:text-slate-50">Mensagem Original</h3>
+                                <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                                    Referente a <span className="font-bold">{selectedItem.name || selectedItem.user}</span>
+                                </p>
                             </div>
                         </div>
 
-                        <div className="bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-5 rounded-xl max-h-[300px] overflow-y-auto">
-                            <p className="text-[14px] text-gray-800 dark:text-gray-200 whitespace-pre-wrap italic">
+                        <div className="skeuo-well p-5 rounded-xl max-h-[300px] overflow-y-auto">
+                            <p className="text-[14px] text-slate-800 dark:text-slate-200 whitespace-pre-wrap italic">
                                 "{selectedItem.message || 'Nenhuma mensagem de texto registrada para este caso.'}"
                             </p>
                         </div>
 
                         <div className="flex justify-end mt-2">
                             <button
+                                type="button"
                                 onClick={() => setShowMessageModal(false)}
                                 className="skeuo-btn text-sm px-6 py-2.5 inline-flex items-center justify-center gap-2 cursor-pointer"
                             >
@@ -1005,25 +1272,28 @@ const Admin = () => {
                 </div>
             )}
 
+            {/* MODAL: IMAGENS / EVIDÊNCIAS */}
             {showImageModal && selectedItem && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in-up-1">
-                    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-white/60 dark:border-slate-800 shadow-[0_10px_30px_rgba(0,102,204,0.12)] rounded-2xl w-full max-w-4xl p-6 flex flex-col gap-4 relative">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+                    <div className="aero-glass-card rounded-2xl w-full max-w-4xl p-6 flex flex-col gap-4 relative">
                         <button
+                            type="button"
                             onClick={() => setShowImageModal(false)}
-                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors z-10 cursor-pointer"
+                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors z-10 cursor-pointer"
+                            aria-label="Fechar galeria"
                         >
-                            <FaTimes size={18} />
+                            <FiX size={18} />
                         </button>
 
-                        <div className="flex items-center gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
-                            <div className="w-10 h-10 rounded-full bg-purple-50/80 border border-purple-200/60 dark:bg-slate-800/80 dark:border-slate-700/60 shadow-xs flex items-center justify-center shrink-0">
-                                <FaImage className="text-purple-500" size={16} />
+                        <div className="flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-4">
+                            <div className="w-10 h-10 rounded-full bg-purple-50 border border-purple-200/60 dark:bg-slate-800 dark:border-slate-700 flex items-center justify-center shrink-0">
+                                <FiImage className="text-purple-500" size={16} />
                             </div>
                             <div>
-                                <h3 className="text-[18px] font-bold text-gray-900 dark:text-gray-50">
+                                <h3 className="text-[18px] font-bold text-slate-900 dark:text-slate-50">
                                     {selectedItem.type === 'feedback' ? 'Imagens Anexadas' : 'Evidências em Imagem'}
                                 </h3>
-                                <p className="text-[12px] text-gray-500 dark:text-gray-400">
+                                <p className="text-[12px] text-slate-500 dark:text-slate-400">
                                     {selectedItem.type === 'feedback'
                                         ? <span>Anexadas no feedback enviado por <span className="font-bold">{selectedItem.user || 'Anônimo'}</span></span>
                                         : <span>Anexadas na denúncia contra <span className="font-bold">{selectedItem.user || 'Desconhecido'}</span></span>
@@ -1034,7 +1304,7 @@ const Admin = () => {
 
                         {selectedItem.images && selectedItem.images.length > 0 ? (
                             <div className="flex flex-col gap-4">
-                                <div className="w-full h-[50vh] min-h-[300px] bg-black/5 border border-gray-200 dark:bg-black/40 dark:border-slate-800 rounded-xl overflow-hidden flex items-center justify-center">
+                                <div className="w-full h-[50vh] min-h-[300px] bg-black/5 border border-slate-200 dark:bg-black/40 dark:border-slate-800 rounded-xl overflow-hidden flex items-center justify-center">
                                     <img src={selectedItem.images[currentImageIndex]} alt="Evidência Principal" className="max-w-full max-h-full object-contain" />
                                 </div>
 
@@ -1042,8 +1312,9 @@ const Admin = () => {
                                     {selectedItem.images.map((img, idx) => (
                                         <button
                                             key={idx}
+                                            type="button"
                                             onClick={() => setCurrentImageIndex(idx)}
-                                            className={`w-20 h-20 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-all shadow-sm ${currentImageIndex === idx ? 'border-sky-500 scale-105 opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}
+                                            className={`w-20 h-20 flex-shrink-0 rounded-xl overflow-hidden border-2 transition-all shadow-sm cursor-pointer ${currentImageIndex === idx ? 'border-sky-500 scale-105 opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}
                                         >
                                             <img src={img} alt={`Thumb ${idx}`} className="w-full h-full object-cover" />
                                         </button>
@@ -1051,8 +1322,8 @@ const Admin = () => {
                                 </div>
                             </div>
                         ) : (
-                            <div className="w-full h-[40vh] flex items-center justify-center bg-gray-50 border border-dashed border-gray-300 dark:bg-slate-800/50 dark:border-slate-700 rounded-xl">
-                                <p className="text-[14px] text-gray-500 dark:text-gray-400">
+                            <div className="w-full h-[40vh] flex items-center justify-center bg-slate-50 border border-dashed border-slate-300 dark:bg-slate-800/50 dark:border-slate-700 rounded-xl">
+                                <p className="text-[14px] text-slate-500 dark:text-slate-400">
                                     {selectedItem.type === 'feedback' ? 'Nenhuma imagem anexada a este feedback.' : 'Nenhuma imagem anexada a esta denúncia.'}
                                 </p>
                             </div>
@@ -1060,6 +1331,7 @@ const Admin = () => {
 
                         <div className="flex justify-end mt-2">
                             <button
+                                type="button"
                                 onClick={() => setShowImageModal(false)}
                                 className="skeuo-btn text-sm px-6 py-2.5 inline-flex items-center justify-center gap-2 cursor-pointer"
                             >
@@ -1067,6 +1339,85 @@ const Admin = () => {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* MODAL: CRIAR AVISO GLOBAL */}
+            {showNoticeModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+                    <form onSubmit={handleSendGlobalNotice} className="aero-glass-card rounded-2xl w-full max-w-lg p-6 flex flex-col gap-4 relative">
+                        <button
+                            type="button"
+                            onClick={() => setShowNoticeModal(false)}
+                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            aria-label="Fechar aviso global"
+                        >
+                            <FiX size={18} />
+                        </button>
+
+                        <div className="flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-4">
+                            <div className="admin-badge-blue w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0">
+                                <FiBell size={16} />
+                            </div>
+                            <div>
+                                <h3 className="text-[18px] font-bold text-slate-900 dark:text-slate-50">Criar Aviso Global</h3>
+                                <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                                    Envie um comunicado importante para os usuários do SkyRipple.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-3">
+                            <div>
+                                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    Título do Aviso
+                                </label>
+                                <input
+                                    type="text"
+                                    value={noticeTitle}
+                                    onChange={(e) => setNoticeTitle(e.target.value)}
+                                    placeholder="Ex.: Manutenção programada"
+                                    required
+                                    className="skeuo-admin-input w-full rounded-xl px-3.5 py-2 text-[13px]"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                                    Mensagem
+                                </label>
+                                <textarea
+                                    rows={4}
+                                    value={noticeBody}
+                                    onChange={(e) => setNoticeBody(e.target.value)}
+                                    placeholder="Escreva os detalhes do comunicado..."
+                                    required
+                                    className="skeuo-admin-input w-full rounded-xl px-3.5 py-2 text-[13px] resize-none"
+                                />
+                            </div>
+                            {noticeSentFeedback && (
+                                <p className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {noticeSentFeedback}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 mt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowNoticeModal(false)}
+                                className="btn-secondary-glossy text-sm px-4 py-2 cursor-pointer"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                className="skeuo-btn text-sm px-5 py-2 inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <FiBell size={14} />
+                                <span>Publicar Aviso</span>
+                            </button>
+                        </div>
+                    </form>
                 </div>
             )}
         </div>
