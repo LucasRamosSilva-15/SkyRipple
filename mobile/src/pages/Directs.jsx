@@ -227,6 +227,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   const [messages, setMessages] = useState([]);
   const [hasLocalE2EE, setHasLocalE2EE] = useState(false);
   const [isE2EEActive, setIsE2EEActive] = useState(false);
+  const checkedPeersRef = useRef(new Set());
   const [e2eeBlockedError, setE2eeBlockedError] = useState(null);
   const [identityRotatedNotice, setIdentityRotatedNotice] = useState(() => {
     try {
@@ -479,6 +480,33 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   const selectedPartnerId = selectedConv?.partnerId;
   const isSelectedPartnerOnline = Boolean(selectedPartnerId && onlineUserIds.has(selectedPartnerId));
 
+  const syncConversationE2eeStatus = (partnerId, active) => {
+    if (!partnerId) return;
+    const pid = String(partnerId);
+    setConversations((prev) => {
+      let changed = false;
+      const next = prev.map((c) => {
+        if (String(c.partnerId) === pid && c.hasE2ee !== Boolean(active)) {
+          changed = true;
+          return { ...c, hasE2ee: Boolean(active) };
+        }
+        return c;
+      });
+      if (changed) {
+        try {
+          localStorage.setItem('chat_direct_conversations', JSON.stringify(next));
+        } catch {}
+        return next;
+      }
+      return prev;
+    });
+    setSelectedConv((prev) =>
+      prev && String(prev.partnerId) === pid && prev.hasE2ee !== Boolean(active)
+        ? { ...prev, hasE2ee: Boolean(active) }
+        : prev
+    );
+  };
+
   useEffect(() => {
     let cancelled = false;
     const convId = selectedConv?.id;
@@ -488,8 +516,12 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     }
     getConversationCrypto(currentUserId, selectedPartnerId, { refresh: e2eeRefreshTick > 0 || isSelectedPartnerOnline })
       .then((entry) => {
+        const active = Boolean(entry);
         if (!cancelled && selectedConvRef.current?.id === convId) {
-          setIsE2EEActive(Boolean(entry));
+          setIsE2EEActive(active);
+        }
+        if (!cancelled) {
+          syncConversationE2eeStatus(selectedPartnerId, active);
         }
       })
       .catch(() => {
@@ -513,10 +545,22 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
           ...c,
           time: formatConversationTime(c.time)
         }));
-        setConversations(unique);
-        try {
-          localStorage.setItem('chat_direct_conversations', JSON.stringify(unique));
-        } catch {}
+        setConversations((prev) => {
+          const prevE2eeByPartner = new Map(
+            prev
+              .filter((p) => p.partnerId && typeof p.hasE2ee === 'boolean')
+              .map((p) => [String(p.partnerId), p.hasE2ee])
+          );
+          const merged = unique.map((c) => {
+            if (typeof c.hasE2ee === 'boolean') return c;
+            const known = c.partnerId ? prevE2eeByPartner.get(String(c.partnerId)) : undefined;
+            return typeof known === 'boolean' ? { ...c, hasE2ee: known } : c;
+          });
+          try {
+            localStorage.setItem('chat_direct_conversations', JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
       }
     } catch (err) {
       console.warn('Erro ao carregar conversas diretas:', err.message);
@@ -532,6 +576,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
   useEffect(() => {
     let active = true;
+    checkedPeersRef.current.clear();
     initIdentity(currentUserId)
       .then((id) => {
         if (active) setHasLocalE2EE(Boolean(id));
@@ -543,6 +588,33 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       active = false;
     };
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (!hasLocalE2EE || !currentUserId || conversations.length === 0) return undefined;
+    const pending = conversations.filter(
+      (c) =>
+        c.partnerId &&
+        typeof c.hasE2ee !== 'boolean' &&
+        !checkedPeersRef.current.has(String(c.partnerId))
+    );
+    if (pending.length === 0) return undefined;
+
+    let cancelled = false;
+    pending.forEach((c) => checkedPeersRef.current.add(String(c.partnerId)));
+
+    Promise.all(
+      pending.slice(0, 20).map(async (c) => {
+        const entry = await getConversationCrypto(currentUserId, c.partnerId);
+        if (!cancelled) {
+          syncConversationE2eeStatus(c.partnerId, Boolean(entry));
+        }
+      })
+    ).catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasLocalE2EE, currentUserId, conversations]);
 
   useEffect(() => {
     if (!socket.connected) {
@@ -779,9 +851,11 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
         if (partnerId) {
           getConversationCrypto(currentUserId, partnerId, { refresh: true })
             .then((entry) => {
+              const active = Boolean(entry);
               if (selectedConvRef.current?.id === convId) {
-                setIsE2EEActive(Boolean(entry));
+                setIsE2EEActive(active);
               }
+              syncConversationE2eeStatus(partnerId, active);
             })
             .catch(() => {});
         }
@@ -830,8 +904,11 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       if (hasEncrypted && !msg.decryptFailed && partnerId) {
         getConversationCrypto(currentUserId, partnerId, { refresh: true })
           .then((entry) => {
-            if (entry && selectedConvRef.current?.id === convId) {
-              setIsE2EEActive(true);
+            if (entry) {
+              if (selectedConvRef.current?.id === convId) {
+                setIsE2EEActive(true);
+              }
+              syncConversationE2eeStatus(partnerId, true);
             }
           })
           .catch(() => {});
@@ -1147,6 +1224,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
     const hasCrypto = Boolean(cryptoEntry);
     setIsE2EEActive(hasCrypto);
+    syncConversationE2eeStatus(selectedConv.partnerId, hasCrypto);
 
     if (wasE2eeExpected && !cryptoEntry) {
       setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
