@@ -5,6 +5,7 @@ import { apiRequest, setAuthToken } from '../services/api';
 import { setSessionValue } from '../services/sessionStorage';
 import { socket } from '../services/socket';
 import { supabase, handleGoogleSignIn } from '../services/supabase';
+import { initIdentity } from '../services/directCrypto';
 import OtpCodeInput from '../components/common/OtpCodeInput';
 
 export default function MobileRegister() {
@@ -107,7 +108,9 @@ export default function MobileRegister() {
           setSessionValue('chat_isLoggedIn', 'true');
           setSessionValue('chat_auth_provider', 'local');
           setSessionValue('chat_displayName', fallback.user?.name || name.trim());
-          setSessionValue('chat_uniqueUserId', fallback.user?.id || 'user_' + Date.now());
+          const resolvedUserId = fallback.user?.id || 'user_' + Date.now();
+          setSessionValue('chat_uniqueUserId', resolvedUserId);
+          await initIdentity(resolvedUserId).catch(() => null);
           if (socket) {
             socket.auth = { token: fallback.token };
             socket.disconnect();
@@ -168,10 +171,10 @@ export default function MobileRegister() {
         'chat_displayName',
         registerData?.user?.name || registerData?.user?.displayName || data?.user?.user_metadata?.name || name.trim()
       );
-      setSessionValue(
-        'chat_uniqueUserId',
-        registerData?.user?.id || data?.user?.id || 'user_' + Date.now()
-      );
+      const resolvedUserId = registerData?.user?.id || data?.user?.id || 'user_' + Date.now();
+      setSessionValue('chat_uniqueUserId', resolvedUserId);
+
+      await initIdentity(resolvedUserId).catch(() => null);
 
       if (socket) {
         socket.disconnect();

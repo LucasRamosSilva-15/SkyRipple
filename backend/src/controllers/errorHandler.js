@@ -7,7 +7,7 @@ function statusFromError(error) {
 
   if (msg.includes('bloqueada')) return 429;
   if (msg.includes('não encontrad')) return 404;
-  if (msg.includes('permissão')) return 403;
+  if (msg.includes('permissão') || msg.includes('banid') || msg.includes('suspens')) return 403;
   if (msg.includes('credenciais') || msg.includes('revogad')) return 401;
   if (msg.includes('já existe')) return 409;
   return 400;

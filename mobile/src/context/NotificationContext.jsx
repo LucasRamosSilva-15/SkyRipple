@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { socket } from '../services/socket';
+import { getAuthToken } from '../services/api';
 
 const NotificationContext = createContext();
 
@@ -118,6 +119,28 @@ export function NotificationProvider({ children }) {
       socket.off('chat_message', handleNewMessage);
     };
   }, [addNotification]);
+
+  useEffect(() => {
+    const resetNotifications = () => {
+      setNotifications([]);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {}
+    };
+
+    const handleProfileUpdated = () => {
+      if (!getAuthToken()) {
+        resetNotifications();
+      }
+    };
+
+    window.addEventListener('sessionExpired', resetNotifications);
+    window.addEventListener('profileUpdated', handleProfileUpdated);
+    return () => {
+      window.removeEventListener('sessionExpired', resetNotifications);
+      window.removeEventListener('profileUpdated', handleProfileUpdated);
+    };
+  }, []);
 
   return (
     <NotificationContext.Provider

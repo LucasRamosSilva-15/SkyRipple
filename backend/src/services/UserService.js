@@ -26,6 +26,13 @@ const purgeExpiredOAuthCodes = () => {
   }
 };
 
+const ensureActiveAccount = (user) => {
+  const status = String(user?.status || 'active').toLowerCase();
+  if (status === 'banned' || status === 'suspended') {
+    throw new Error('Conta banida ou suspensa. Sem permissão para acessar.');
+  }
+};
+
 class UserService {
   async register(userData) {
     const { email, password, displayName } = userData;
@@ -124,6 +131,7 @@ class UserService {
     }
 
     resetFailedLogin(normalizedEmail);
+    ensureActiveAccount(user);
 
     if (needsRehash) {
       try {
@@ -238,6 +246,8 @@ class UserService {
       });
     }
 
+    ensureActiveAccount(user);
+
     const token = generateToken({
       id: user.id,
       email: user.email
@@ -337,6 +347,7 @@ class UserService {
     if (!user) {
       throw new Error('Usuário não encontrado.');
     }
+    ensureActiveAccount(user);
 
     const token = generateToken({
       id: user.id,

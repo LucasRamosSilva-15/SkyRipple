@@ -22,6 +22,24 @@ export const removeAuthToken = () => {
 
 export const clearAuthSession = () => {
   clearPersistedSession();
+  try {
+    localStorage.removeItem('skyripple_mobile_notifs');
+    localStorage.removeItem('chat_joinedRooms');
+  } catch {}
+  import('./socket')
+    .then(({ socket }) => {
+      if (socket?.disconnect) {
+        socket.disconnect();
+      }
+    })
+    .catch(() => {});
+  import('./directCrypto')
+    .then(({ clearCryptoCache }) => {
+      if (typeof clearCryptoCache === 'function') {
+        clearCryptoCache();
+      }
+    })
+    .catch(() => {});
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('profileUpdated'));
     window.dispatchEvent(new CustomEvent('sessionExpired'));

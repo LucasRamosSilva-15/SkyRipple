@@ -92,7 +92,7 @@ export default function MobileLogin() {
         setSessionValue('chat_displayName', data.user?.name || data.user?.displayName || 'Usuário');
         setSessionValue('chat_uniqueUserId', resolvedUserId);
 
-        initIdentity(resolvedUserId);
+        await initIdentity(resolvedUserId).catch(() => null);
 
         if (socket) {
           socket.auth = { token: data.token };

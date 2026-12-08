@@ -111,7 +111,10 @@ export const ensureIdentity = async (userId, api) => {
       rotated = true;
     }
     if (!sameJwk(remote?.publicKey, identity.publicJwk)) {
-      await api.putPublicKey(identity.publicJwk);
+      const saved = await api.putPublicKey(identity.publicJwk);
+      if (!saved) {
+        throw new Error('Falha ao publicar chave pública E2EE.');
+      }
     }
     try {
       if (typeof localStorage !== 'undefined') {

@@ -22,11 +22,7 @@ export const fetchUserPublicKey = async (userId) => {
 const api = {
   getPublicKey: (userId) => fetchUserPublicKey(userId),
   putPublicKey: async (publicKey) => {
-    try {
-      return await apiRequest('/directs/keys', { method: 'PUT', body: JSON.stringify({ publicKey }) });
-    } catch {
-      return null;
-    }
+    return await apiRequest('/directs/keys', { method: 'PUT', body: JSON.stringify({ publicKey }) });
   }
 };
 
