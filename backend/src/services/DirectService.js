@@ -72,6 +72,7 @@ class DirectService {
         name: partnerName,
         username: partnerName.toLowerCase().replace(/\s+/g, '_'),
         avatar: partner?.profilePhoto || null,
+        hasE2ee: Boolean(partner?.public_key),
         lastMessage: conv.last_message || 'Conversa iniciada',
         time: timeFormatted,
         lastMessageAt: refDate,
@@ -112,6 +113,7 @@ class DirectService {
       name: partnerName,
       username: partnerName.toLowerCase().replace(/\s+/g, '_'),
       avatar: partner?.profilePhoto || null,
+      hasE2ee: Boolean(partner?.public_key),
       lastMessage: conv.last_message || 'Conversa iniciada',
       time: 'Agora',
       lastMessageAt: conv.last_message_at || null,
@@ -313,6 +315,7 @@ class DirectService {
         name: u.displayName || u.email.split('@')[0],
         email: u.email,
         avatar: u.profilePhoto || null,
+        hasE2ee: Boolean(u.public_key),
         status: u.status || 'active',
         isOnline: Boolean(global.globalOnlineUsers && global.globalOnlineUsers.has(String(u.id)))
       }));

@@ -91,6 +91,9 @@ export default function MobileLogin() {
         setSessionValue('chat_auth_provider', 'local');
         setSessionValue('chat_displayName', data.user?.name || data.user?.displayName || 'Usuário');
         setSessionValue('chat_uniqueUserId', resolvedUserId);
+        if (data.user?.profilePhoto) {
+          setSessionValue('chat_profilePhoto', data.user.profilePhoto);
+        }
 
         await initIdentity(resolvedUserId).catch(() => null);
 

@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import UserAvatar from './UserAvatar';
+import { getSessionValue } from '../../services/sessionStorage';
 
 export default function MobileHeader({
   title,
@@ -10,8 +12,17 @@ export default function MobileHeader({
   unreadCount = 0
 }) {
   const navigate = useNavigate();
-  const displayName = localStorage.getItem('chat_displayName') || 'Usuário';
-  const profilePhoto = localStorage.getItem('chat_profilePhoto');
+  const [displayName, setDisplayName] = useState(() => getSessionValue('chat_displayName') || 'Usuário');
+  const [profilePhoto, setProfilePhoto] = useState(() => getSessionValue('chat_profilePhoto'));
+
+  useEffect(() => {
+    const syncProfile = () => {
+      setDisplayName(getSessionValue('chat_displayName') || 'Usuário');
+      setProfilePhoto(getSessionValue('chat_profilePhoto'));
+    };
+    window.addEventListener('profileUpdated', syncProfile);
+    return () => window.removeEventListener('profileUpdated', syncProfile);
+  }, []);
 
   return (
     <header
@@ -35,18 +46,14 @@ export default function MobileHeader({
               <ArrowLeft className="w-5 h-5" />
             </button>
           ) : (
-            <div className="relative w-10 h-10 rounded-full border-2 border-sky-400 bg-gradient-to-b from-sky-400 to-sky-600 text-white flex items-center justify-center font-bold text-sm shadow-[inset_0_2px_3px_rgba(255,255,255,0.7),0_3px_6px_rgba(14,165,233,0.3)]">
-              {profilePhoto ? (
-                <img
-                  src={profilePhoto}
-                  alt={displayName}
-                  className="w-full h-full rounded-full object-cover"
-                />
-              ) : (
-                <span>{(displayName || 'U').charAt(0).toUpperCase()}</span>
-              )}
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-            </div>
+            <UserAvatar
+              src={profilePhoto}
+              name={displayName}
+              size="md"
+              showStatus={true}
+              online={true}
+              className="border-2 border-sky-400"
+            />
           )}
 
           <div>

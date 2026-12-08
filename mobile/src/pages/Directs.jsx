@@ -26,6 +26,7 @@ import {
 import MobileHeader from '../components/mobile/MobileHeader';
 import MobileSheet from '../components/mobile/MobileSheet';
 import MessageActionsSheet from '../components/mobile/MessageActionsSheet';
+import UserAvatar from '../components/mobile/UserAvatar';
 import { apiRequest } from '../services/api';
 import { socket } from '../services/socket';
 import { useKeyboard } from '../hooks/useKeyboard';
@@ -224,7 +225,8 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     return false;
   };
   const [messages, setMessages] = useState([]);
-  const [isE2EEActive, setIsE2EEActive] = useState(true);
+  const [hasLocalE2EE, setHasLocalE2EE] = useState(false);
+  const [isE2EEActive, setIsE2EEActive] = useState(false);
   const [e2eeBlockedError, setE2eeBlockedError] = useState(null);
   const [identityRotatedNotice, setIdentityRotatedNotice] = useState(() => {
     try {
@@ -527,6 +529,20 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     const hasCached = Boolean(localStorage.getItem('chat_direct_conversations'));
     fetchConversations(hasCached);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    initIdentity(currentUserId)
+      .then((id) => {
+        if (active) setHasLocalE2EE(Boolean(id));
+      })
+      .catch(() => {
+        if (active) setHasLocalE2EE(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!socket.connected) {
@@ -1013,7 +1029,8 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
         id: conv?.id || user.id,
         partnerId: conv?.partnerId || user.id,
         name: conv?.name || user.name || user.email?.split('@')[0] || 'Contato',
-        avatar: conv?.avatar || user.avatar,
+        avatar: conv?.avatar || user.avatar || user.profilePhoto || null,
+        hasE2ee: Boolean(conv?.hasE2ee ?? user.hasE2ee),
         online: onlineUserIds.has(String(conv?.partnerId || user.id)),
         lastMessage: conv?.lastMessage || 'Conversa iniciada',
         time: conv?.time || 'Agora'
@@ -1412,20 +1429,13 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
               <ArrowLeft className="w-5 h-5" />
             </button>
 
-            <div className="relative shrink-0 w-10 h-10 rounded-full border border-sky-400 bg-gradient-to-b from-sky-400 to-sky-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
-              {selectedConv.avatar ? (
-                <img src={selectedConv.avatar} alt={selectedConv.name} className="w-full h-full rounded-full object-cover" />
-              ) : (
-                (selectedConv.name || 'U').charAt(0).toUpperCase()
-              )}
-              <span
-                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 transition-colors ${
-                  isPartnerOnline
-                    ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]'
-                    : 'bg-slate-300 dark:bg-slate-600'
-                }`}
-              />
-            </div>
+            <UserAvatar
+              src={selectedConv.avatar}
+              name={selectedConv.name}
+              size="md"
+              showStatus={true}
+              online={isPartnerOnline}
+            />
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -2146,20 +2156,13 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                   className="anim-card-stagger skeuo-card p-3 rounded-2xl cursor-pointer active:scale-[0.98] transition-[transform,box-shadow] duration-150 flex items-center justify-between shadow-xs hover:shadow-md"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="relative shrink-0 w-11 h-11 rounded-full border border-sky-400/80 bg-gradient-to-b from-sky-400 to-sky-600 text-white flex items-center justify-center font-bold text-sm shadow-[inset_0_1px_2px_rgba(255,255,255,0.7),0_2px_5px_rgba(14,165,233,0.3)]">
-                      {conv.avatar ? (
-                        <img src={conv.avatar} alt={conv.name} className="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        (conv.name || 'U').charAt(0).toUpperCase()
-                      )}
-                      <span
-                        className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 transition-colors ${
-                          isConvOnline
-                            ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]'
-                            : 'bg-slate-300 dark:bg-slate-600'
-                        }`}
-                      />
-                    </div>
+                    <UserAvatar
+                      src={conv.avatar}
+                      name={conv.name}
+                      size="lg"
+                      showStatus={true}
+                      online={isConvOnline}
+                    />
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -2169,7 +2172,11 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                         {isConvOnline && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.8)]" title="Online" />
                         )}
-                        <ShieldCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" title="Criptografia ponta a ponta ativa" />
+                        {hasLocalE2EE && Boolean(conv.hasE2ee || conv.isE2ee || conv.publicKey) ? (
+                          <ShieldCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" title="Criptografia ponta a ponta ativa" />
+                        ) : (
+                          <LockOpen className="w-3.5 h-3.5 text-slate-400/70 shrink-0" title="Sem chave E2EE do contato" />
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {formatLastMessage(conv.lastMessage)}
@@ -2235,20 +2242,13 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                     className="w-full p-2.5 rounded-2xl skeuo-card flex items-center justify-between gap-3 text-left active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative shrink-0 w-10 h-10 rounded-full border border-sky-400 bg-gradient-to-b from-sky-400 to-sky-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                        {user.avatar ? (
-                          <img src={user.avatar} alt={user.name} className="w-full h-full rounded-full object-cover" />
-                        ) : (
-                          (user.name || 'U').charAt(0).toUpperCase()
-                        )}
-                        <span
-                          className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-1.5 ring-white dark:ring-slate-900 transition-colors ${
-                            isUserOnline
-                              ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)]'
-                              : 'bg-slate-300 dark:bg-slate-600'
-                          }`}
-                        />
-                      </div>
+                      <UserAvatar
+                        src={user.avatar || user.profilePhoto}
+                        name={user.name}
+                        size="md"
+                        showStatus={true}
+                        online={isUserOnline}
+                      />
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">

@@ -11,8 +11,8 @@ class DirectRepository {
         ]
       },
       include: [
-        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] },
-        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] }
+        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] },
+        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] }
       ]
     });
   }
@@ -26,8 +26,8 @@ class DirectRepository {
         ]
       },
       include: [
-        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] },
-        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] }
+        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] },
+        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] }
       ],
       order: [['last_message_at', 'DESC']]
     });
@@ -36,8 +36,8 @@ class DirectRepository {
   async findConversationById(id) {
     return await DirectConversation.findByPk(id, {
       include: [
-        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] },
-        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status'] }
+        { model: User, as: 'user1', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] },
+        { model: User, as: 'user2', attributes: ['id', 'displayName', 'email', 'profilePhoto', 'status', 'public_key'] }
       ]
     });
   }
