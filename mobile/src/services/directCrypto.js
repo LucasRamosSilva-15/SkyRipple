@@ -56,7 +56,17 @@ const getIdentity = (userId) => {
 
 export const initIdentity = (userId) => {
   if (!userId || String(userId).startsWith('user_') || !localStorage.getItem('chat_token')) return Promise.resolve(null);
-  return getIdentity(userId).catch(() => null);
+  return getIdentity(userId)
+    .then((id) => {
+      if (id?.rotated && typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('skyripple_e2ee_rotated', '1');
+        } catch {}
+        window.dispatchEvent(new CustomEvent('e2eeIdentityRotated', { detail: { userId } }));
+      }
+      return id;
+    })
+    .catch(() => null);
 };
 
 export async function getConversationCrypto(userId, peerId, { refresh = false } = {}) {
@@ -84,7 +94,9 @@ export async function getConversationCrypto(userId, peerId, { refresh = false } 
 }
 
 export const encryptMessage = (entry, conversationId, { text, image, attachment }) => {
-  if (!entry?.key) return text || '';
+  if (!entry?.key) {
+    throw new Error('Chave de criptografia indisponível.');
+  }
   return encryptPayload(entry.key, conversationId, { t: text || '', i: image || null, a: attachment || null });
 };
 

@@ -218,6 +218,14 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   };
   const [messages, setMessages] = useState([]);
   const [isE2EEActive, setIsE2EEActive] = useState(true);
+  const [e2eeBlockedError, setE2eeBlockedError] = useState(null);
+  const [identityRotatedNotice, setIdentityRotatedNotice] = useState(() => {
+    try {
+      return sessionStorage.getItem('skyripple_e2ee_rotated') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [inputText, setInputText] = useState('');
   const [imagePreview, setImagePreview] = useState(null);
   const [showAttachSheet, setShowAttachSheet] = useState(false);
@@ -435,6 +443,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
   useEffect(() => {
     selectedConvRef.current = selectedConv;
+    setE2eeBlockedError(null);
     onChatOpenChange?.(Boolean(selectedConv));
     return () => {
       onChatOpenChange?.(false);
@@ -447,10 +456,18 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     let cancelled = false;
     initIdentity(currentUserId).then((id) => {
       if (!cancelled && id) {
+        if (id.rotated) {
+          setIdentityRotatedNotice(true);
+        }
         setE2eeRefreshTick(t => t + 1);
       }
     });
-    return () => { cancelled = true; };
+    const onRotated = () => setIdentityRotatedNotice(true);
+    window.addEventListener('e2eeIdentityRotated', onRotated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('e2eeIdentityRotated', onRotated);
+    };
   }, [currentUserId]);
 
   const selectedPartnerId = selectedConv?.partnerId;
@@ -715,9 +732,9 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
               created_at: m.created_at || m.timestamp || null,
               isMine: isMe,
               isMe: isMe,
-              image: m.image_url || m.image || (m.attachment?.type === 'image' ? m.attachment.url : null) || null,
-              video: m.video_url || m.video || (m.attachment?.type === 'video' ? m.attachment.url : (typeof m.attachment === 'string' && m.attachment.startsWith('data:video') ? m.attachment : null)) || null,
-              file: m.file_url || m.file || (m.attachment?.type === 'file' ? m.attachment : null) || null,
+              image: m.image_url || m.image || (m.attachment?.type === 'image' || m.attachment?.type?.startsWith?.('image/') ? m.attachment.url : null) || null,
+              video: m.video_url || m.video || (m.attachment?.type === 'video' || m.attachment?.type?.startsWith?.('video/') ? m.attachment.url : (typeof m.attachment === 'string' && m.attachment.startsWith('data:video') ? m.attachment : null)) || null,
+              file: m.file_url || m.file || (m.attachment && m.attachment.type !== 'image' && m.attachment.type !== 'video' && !m.attachment.type?.startsWith?.('image/') && !m.attachment.type?.startsWith?.('video/') ? m.attachment : null) || null,
               replyTo: m.replyTo || m.reply_to || null,
               encrypted: Boolean(m.encrypted),
               reactions: m.reactions || {}
@@ -770,9 +787,9 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
               created_at: msg.created_at || msg.timestamp || new Date().toISOString(),
               isMine: true,
               isMe: true,
-              image: msg.image_url || msg.image || (msg.attachment?.type === 'image' ? msg.attachment.url : null) || null,
-              video: msg.video_url || msg.video || (msg.attachment?.type === 'video' ? msg.attachment.url : (typeof msg.attachment === 'string' && msg.attachment.startsWith('data:video') ? msg.attachment : null)) || null,
-              file: msg.file_url || msg.file || (msg.attachment?.type === 'file' ? msg.attachment : null) || null,
+              image: msg.image_url || msg.image || (msg.attachment?.type === 'image' || msg.attachment?.type?.startsWith?.('image/') ? msg.attachment.url : null) || null,
+              video: msg.video_url || msg.video || (msg.attachment?.type === 'video' || msg.attachment?.type?.startsWith?.('video/') ? msg.attachment.url : (typeof msg.attachment === 'string' && msg.attachment.startsWith('data:video') ? msg.attachment : null)) || null,
+              file: msg.file_url || msg.file || (msg.attachment && msg.attachment.type !== 'image' && msg.attachment.type !== 'video' && !msg.attachment.type?.startsWith?.('image/') && !msg.attachment.type?.startsWith?.('video/') ? msg.attachment : null) || null,
               replyTo: msg.replyTo || msg.reply_to || null,
               encrypted: Boolean(msg.encrypted),
               reactions: msg.reactions || {}
@@ -1044,6 +1061,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
     setMessages((prev) => [...prev, tempMsg]);
 
+    const wasE2eeExpected = isE2EEActive || Boolean(selectedConv?.isE2ee || selectedConv?.publicKey);
     let cryptoEntry = null;
     try {
       cryptoEntry = await getConversationCrypto(currentUserId, selectedConv.partnerId);
@@ -1054,6 +1072,15 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     const hasCrypto = Boolean(cryptoEntry);
     setIsE2EEActive(hasCrypto);
 
+    if (wasE2eeExpected && !cryptoEntry) {
+      setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
+      if (textToSend) setInputText(textToSend);
+      setE2eeBlockedError(
+        'Não foi possível criptografar a mensagem: chave pública do destinatário indisponível. Tente sincronizar novamente.'
+      );
+      return;
+    }
+
     if (!hasCrypto && textToSend.length > 1000) {
       setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
       setInputText(textToSend);
@@ -1062,6 +1089,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     }
 
     let payloadContent = textToSend;
+    let isEncryptedPayload = false;
     if (cryptoEntry) {
       try {
         payloadContent = await encryptMessage(cryptoEntry, selectedConv.id, {
@@ -1069,21 +1097,38 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
           image: imageToSend,
           attachment: attachmentToSend
         });
+        isEncryptedPayload = typeof payloadContent === 'string' && payloadContent.startsWith('e2ee:v1:');
       } catch {
-        payloadContent = textToSend;
+        setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
+        if (textToSend) setInputText(textToSend);
+        setE2eeBlockedError(
+          'Falha ao criptografar a mensagem neste dispositivo. Ela não foi enviada.'
+        );
+        return;
       }
     }
 
+    setE2eeBlockedError(null);
+
     const retryPayload = {
       conversationId: selectedConv.id,
-      body: {
-        content: payloadContent,
-        imageUrl: imageToSend,
-        videoUrl: videoToSend,
-        attachment: attachmentToSend,
-        replyTo: replyToSend,
-        tempId
-      },
+      body: isEncryptedPayload
+        ? {
+            content: payloadContent,
+            imageUrl: null,
+            videoUrl: null,
+            attachment: null,
+            replyTo: replyToSend,
+            tempId
+          }
+        : {
+            content: payloadContent,
+            imageUrl: imageToSend,
+            videoUrl: videoToSend,
+            attachment: attachmentToSend,
+            replyTo: replyToSend,
+            tempId
+          },
       previewMeta: {
         textToSend,
         imageToSend,
@@ -1313,6 +1358,48 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
             </div>
           )}
         </header>
+
+        {identityRotatedNotice && (
+          <div className="bg-amber-50 dark:bg-amber-950/50 px-4 py-2 border-b border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-200 flex items-start justify-between gap-2 shrink-0">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span>
+                Uma nova chave E2EE foi gerada neste dispositivo. Mensagens criptografadas anteriores não poderão ser decifradas aqui.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIdentityRotatedNotice(false);
+                try { sessionStorage.removeItem('skyripple_e2ee_rotated'); } catch {}
+              }}
+              className="p-0.5 text-amber-600 dark:text-amber-300 shrink-0 cursor-pointer"
+              aria-label="Fechar aviso de chave"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {e2eeBlockedError && (
+          <div className="bg-rose-50 dark:bg-rose-950/50 px-4 py-2 border-b border-rose-200 dark:border-rose-800/60 text-[11px] text-rose-700 dark:text-rose-200 flex items-center justify-between gap-2 shrink-0">
+            <span className="flex-1 font-medium">{e2eeBlockedError}</span>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!selectedPartnerId || !currentUserId) return;
+                const entry = await getConversationCrypto(currentUserId, selectedPartnerId, { refresh: true });
+                if (entry) {
+                  setIsE2EEActive(true);
+                  setE2eeBlockedError(null);
+                }
+              }}
+              className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            >
+              Sincronizar chave
+            </button>
+          </div>
+        )}
 
         {partnerTyping && (
           <div className="bg-sky-50 dark:bg-slate-900 px-4 py-1 border-b border-sky-100 dark:border-slate-800 text-[11px] font-semibold text-sky-600 dark:text-sky-400 flex items-center gap-2 animate-fade-in shrink-0">
