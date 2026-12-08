@@ -2,7 +2,7 @@ const MessageRepository = require('../repositories/MessageRepository');
 const RoomMemberRepository = require('../repositories/RoomMemberRepository');
 const { sanitizeText } = require('../utils/security');
 const { logSecurityEvent } = require('../utils/auditLogger');
-const { parseHistoryParams } = require('../utils/pagination');
+const { parseHistoryParams, parseSinceDate } = require('../utils/pagination');
 const { validateAttachment, toAttachmentView } = require('../utils/attachments');
 
 class MessageService {
@@ -68,6 +68,9 @@ class MessageService {
   async getMessagesByRoom(roomId, { limit, before, since } = {}) {
     if (!roomId) {
       throw new Error('ID da sala é obrigatório.');
+    }
+    if (since !== undefined && since !== null && String(since).trim() !== '' && !parseSinceDate(since)) {
+      throw new Error('Parâmetro "since" inválido. Informe uma data ISO 8601 ou timestamp em milissegundos.');
     }
     return await MessageRepository.findByRoomId(roomId, parseHistoryParams({ limit, before, since }));
   }

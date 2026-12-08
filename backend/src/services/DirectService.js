@@ -2,7 +2,7 @@ const { validateAttachment, toAttachmentView } = require('../utils/attachments')
 const { normalizePublicKey } = require('../utils/e2ee');
 const UserRepository = require('../repositories/UserRepository');
 const DirectRepository = require('../repositories/DirectRepository');
-const { parseHistoryParams } = require('../utils/pagination');
+const { parseHistoryParams, parseSinceDate } = require('../utils/pagination');
 
 function formatConversationListTime(rawDate) {
   if (!rawDate) return 'Agora';
@@ -126,6 +126,9 @@ class DirectService {
     }
     if (!conversationId) {
       throw new Error('ID da conversa é obrigatório.');
+    }
+    if (since !== undefined && since !== null && String(since).trim() !== '' && !parseSinceDate(since)) {
+      throw new Error('Parâmetro "since" inválido. Informe uma data ISO 8601 ou timestamp em milissegundos.');
     }
 
     const conv = await DirectRepository.findConversationById(conversationId);
