@@ -20,7 +20,8 @@ import {
   FileText,
   AlertTriangle,
   Clock,
-  RotateCcw
+  RotateCcw,
+  Mic
 } from 'lucide-react';
 import MobileHeader from '../components/mobile/MobileHeader';
 import MobileSheet from '../components/mobile/MobileSheet';
@@ -29,6 +30,12 @@ import { apiRequest } from '../services/api';
 import { socket } from '../services/socket';
 import { useKeyboard } from '../hooks/useKeyboard';
 import { useHaptics } from '../hooks/useHaptics';
+import { useAudioRecorder } from '../hooks/useAudioRecorder';
+import {
+  DOCUMENT_ACCEPT,
+  documentFileToAttachment,
+  formatDuration
+} from '../utils/attachments';
 import {
   getConversationCrypto,
   encryptMessage,
@@ -271,6 +278,19 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     }, 4000);
   };
 
+  const {
+    recording: isRecordingAudio,
+    seconds: recordingSeconds,
+    startRecording: startAudioRecording,
+    cancelRecording: cancelAudioRecording,
+    stopAndSendRecording: stopAudioRecording
+  } = useAudioRecorder({
+    onRecorded: async (att) => {
+      await dispatchDirectAudio(att);
+    },
+    onError: showFileError
+  });
+
   const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -380,16 +400,14 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   const handleFileSelect = async (file, type) => {
     if (!file) return;
 
-    const maxImageSize = 5 * 1024 * 1024;
-    const maxMediaSize = 10 * 1024 * 1024;
-
-    if (type === 'image' && file.size > maxImageSize) {
-      showFileError('Arquivo muito grande. Limite máximo: 5MB');
+    const maxBytes = 5 * 1024 * 1024;
+    if (type === 'video') {
+      showFileError('Vídeos não são suportados. Envie imagens, documentos ou áudios de até 5 MB.');
       return;
     }
 
-    if ((type === 'video' || type === 'file') && file.size > maxMediaSize) {
-      showFileError('Arquivo muito grande. Limite máximo: 10MB');
+    if (file.size > maxBytes) {
+      showFileError('Arquivo muito grande. Limite máximo: 5 MB.');
       return;
     }
 
@@ -408,28 +426,14 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
           extension
         });
         setImagePreview(compressedDataUrl);
-      } else if (type === 'video') {
-        const [thumbnail, dataUrl] = await Promise.all([
-          generateVideoThumbnail(file),
-          readFileAsDataUrl(file)
-        ]);
-        setSelectedAttachment({
-          type: 'video',
-          data: dataUrl,
-          thumbnail,
-          name: file.name,
-          size: file.size,
-          formattedSize,
-          extension
-        });
-        setImagePreview(null);
       } else if (type === 'file') {
-        const dataUrl = await readFileAsDataUrl(file);
+        const attachment = await documentFileToAttachment(file);
         setSelectedAttachment({
           type: 'file',
-          data: dataUrl,
-          name: file.name,
-          size: file.size,
+          attachment,
+          data: attachment.url,
+          name: attachment.name,
+          size: attachment.size,
           formattedSize,
           extension
         });
@@ -437,7 +441,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       }
     } catch (err) {
       console.error('Erro ao processar anexo:', err);
-      showFileError('Falha ao processar arquivo.');
+      showFileError(err?.message || 'Falha ao processar arquivo.');
     }
   };
 
@@ -734,6 +738,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
               isMe: isMe,
               image: m.image_url || m.image || (m.attachment?.type === 'image' || m.attachment?.type?.startsWith?.('image/') ? m.attachment.url : null) || null,
               video: m.video_url || m.video || (m.attachment?.type === 'video' || m.attachment?.type?.startsWith?.('video/') ? m.attachment.url : (typeof m.attachment === 'string' && m.attachment.startsWith('data:video') ? m.attachment : null)) || null,
+              attachment: m.attachment || null,
               file: m.file_url || m.file || (m.attachment && m.attachment.type !== 'image' && m.attachment.type !== 'video' && !m.attachment.type?.startsWith?.('image/') && !m.attachment.type?.startsWith?.('video/') ? m.attachment : null) || null,
               replyTo: m.replyTo || m.reply_to || null,
               encrypted: Boolean(m.encrypted),
@@ -1013,20 +1018,9 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     }
 
     const imageToSend = selectedAttachment?.type === 'image' ? selectedAttachment.data : (imagePreview || null);
-    const videoToSend = selectedAttachment?.type === 'video' ? selectedAttachment.data : null;
-    const fileToSend = selectedAttachment?.type === 'file' ? {
-      name: selectedAttachment.name,
-      size: selectedAttachment.formattedSize,
-      url: selectedAttachment.data,
-      extension: selectedAttachment.extension
-    } : null;
-
-    let attachmentToSend = null;
-    if (videoToSend) {
-      attachmentToSend = { type: 'video', url: videoToSend, name: selectedAttachment?.name };
-    } else if (fileToSend) {
-      attachmentToSend = { type: 'file', ...fileToSend };
-    }
+    const attachmentToSend = selectedAttachment?.type === 'file' ? selectedAttachment.attachment : null;
+    const videoToSend = null;
+    const fileToSend = attachmentToSend;
 
     const replyToSend = replyingTo ? {
       id: replyingTo.id,
@@ -1192,6 +1186,69 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       );
       showFileError(err?.message || 'Erro ao enviar mensagem direta.');
     }
+  };
+
+  const dispatchDirectAudio = async (attachment) => {
+    if (!selectedConv?.id) return;
+    const tempId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const tempMsg = {
+      id: tempId,
+      tempId,
+      status: 'sending',
+      sender: displayName,
+      text: '',
+      content: '',
+      attachment,
+      file: attachment,
+      time: formatTimeInTz(new Date()),
+      timestamp: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      isMine: true,
+      encrypted: isE2EEActive
+    };
+    setMessages((prev) => [...prev, tempMsg]);
+
+    const wasE2eeExpected = isE2EEActive || Boolean(selectedConv?.isE2ee || selectedConv?.publicKey);
+    let cryptoEntry = null;
+    try {
+      cryptoEntry = await getConversationCrypto(currentUserId, selectedConv.partnerId);
+    } catch {
+      cryptoEntry = null;
+    }
+
+    if (wasE2eeExpected && !cryptoEntry) {
+      setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
+      setE2eeBlockedError(
+        'Não foi possível criptografar o áudio: chave pública do destinatário indisponível. Tente sincronizar novamente.'
+      );
+      return;
+    }
+
+    let body;
+    if (cryptoEntry) {
+      try {
+        const payloadContent = await encryptMessage(cryptoEntry, selectedConv.id, {
+          text: '',
+          image: null,
+          attachment
+        });
+        body = { content: payloadContent, imageUrl: null, videoUrl: null, attachment: null, replyTo: null, tempId };
+      } catch {
+        setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
+        setE2eeBlockedError('Falha ao criptografar o áudio neste dispositivo. Ele não foi enviado.');
+        return;
+      }
+    } else {
+      body = { content: '', imageUrl: null, attachment, replyTo: null, tempId };
+    }
+
+    const retryPayload = {
+      conversationId: selectedConv.id,
+      body,
+      previewMeta: { textToSend: '', imageToSend: null, videoToSend: null, fileToSend: attachment }
+    };
+    setMessages((prev) => prev.map((m) => (m.tempId === tempId ? { ...m, _retryPayload: retryPayload } : m)));
+    await dispatchDirectMessage(tempId, retryPayload);
   };
 
   const handleRetryMessage = async (msg) => {
@@ -1478,25 +1535,38 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                         />
                       )}
 
-                      {msg.file && (
-                        <a
-                          href={typeof msg.file === 'string' ? msg.file : msg.file.url}
-                          download={typeof msg.file === 'object' ? (msg.file.name || 'arquivo') : 'arquivo'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-white/20 hover:bg-white/30 active:scale-98 transition-all text-white"
-                        >
-                          <FileText className="w-5 h-5 shrink-0" />
-                          <div className="min-w-0 text-left">
-                            <div className="text-xs font-semibold truncate">
-                              {typeof msg.file === 'object' ? (msg.file.name || 'Arquivo anexado') : 'Arquivo anexado'}
-                            </div>
-                            {typeof msg.file === 'object' && msg.file.size && (
-                              <div className="text-[10px] opacity-80">{msg.file.size}</div>
-                            )}
-                          </div>
-                        </a>
+                      {(msg.attachment?.url && (msg.attachment?.kind === 'audio' || (msg.attachment?.type || '').startsWith('audio/'))) && (
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={msg.attachment.url}
+                          className="max-w-[220px] h-10 mb-1"
+                        />
                       )}
+
+                      {(msg.file || (msg.attachment?.url && !(msg.attachment?.type || '').startsWith('audio/') && msg.attachment?.kind !== 'audio')) && (() => {
+                        const doc = msg.file || msg.attachment;
+                        if ((doc?.type || '').startsWith('audio/')) return null;
+                        return (
+                          <a
+                            href={typeof doc === 'string' ? doc : doc.url}
+                            download={typeof doc === 'object' ? (doc.name || 'arquivo') : 'arquivo'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-white/20 hover:bg-white/30 active:scale-98 transition-all text-white"
+                          >
+                            <FileText className="w-5 h-5 shrink-0" />
+                            <div className="min-w-0 text-left">
+                              <div className="text-xs font-semibold truncate">
+                                {typeof doc === 'object' ? (doc.name || 'Arquivo anexado') : 'Arquivo anexado'}
+                              </div>
+                              {typeof doc === 'object' && doc.size && (
+                                <div className="text-[10px] opacity-80">{formatFileSize(doc.size)}</div>
+                              )}
+                            </div>
+                          </a>
+                        );
+                      })()}
                       <span>{msg.content || msg.text}</span>
 
                       <div className="flex items-center justify-end gap-1 mt-0.5 text-[10px] text-sky-100 font-medium select-none">
@@ -1773,7 +1843,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
           <input
             type="file"
             ref={fileInputRef}
-            accept="*/*"
+            accept={DOCUMENT_ACCEPT}
             className="hidden"
             onChange={(e) => {
               if (e.target.files?.[0]) handleFileSelect(e.target.files[0], 'file');
@@ -1795,34 +1865,70 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
             </div>
           )}
 
-          <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
-            <button
-              type="button"
-              onClick={() => setShowAttachSheet(true)}
-              className="w-11 h-11 shrink-0 rounded-2xl skeuo-card flex items-center justify-center text-slate-400 dark:text-slate-300 active:scale-95 transition-transform"
-              aria-label="Abrir menu de anexos"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
+          {isRecordingAudio ? (
+            <div className="flex items-center gap-2 w-full py-1">
+              <div className="flex-1 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                <span className="text-xs font-bold text-rose-600 dark:text-rose-300 tabular-nums">
+                  Gravando áudio • {formatDuration(recordingSeconds)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={cancelAudioRecording}
+                className="w-11 h-11 shrink-0 rounded-full skeuo-card flex items-center justify-center text-slate-500 active:scale-95 transition-transform cursor-pointer"
+                aria-label="Cancelar gravação"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={stopAudioRecording}
+                className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
+                aria-label="Enviar áudio"
+              >
+                <Send className="w-4 h-4 ml-0.5" />
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => setShowAttachSheet(true)}
+                className="w-11 h-11 shrink-0 rounded-2xl skeuo-card flex items-center justify-center text-slate-400 dark:text-slate-300 active:scale-95 transition-transform"
+                aria-label="Abrir menu de anexos"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
 
-            <input
-              type="text"
-              placeholder={isE2EEActive ? "Mensagem segura (E2EE)..." : "Digite uma mensagem..."}
-              value={inputText}
-              onChange={handleInputChange}
-              onFocus={() => setTimeout(scrollToBottom, 150)}
-              className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2.5 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
-            />
+              <input
+                type="text"
+                placeholder={isE2EEActive ? "Mensagem segura (E2EE)..." : "Digite uma mensagem..."}
+                value={inputText}
+                onChange={handleInputChange}
+                onFocus={() => setTimeout(scrollToBottom, 150)}
+                className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2.5 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
+              />
 
-            <button
-              type="submit"
-              disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || (!isE2EEActive && inputText.trim().length > 1000)}
-              className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
-              aria-label="Enviar mensagem direta"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
-            </button>
-          </form>
+              <button
+                type="button"
+                onClick={startAudioRecording}
+                className="w-11 h-11 shrink-0 rounded-full skeuo-card flex items-center justify-center text-sky-500 active:scale-95 transition-transform cursor-pointer"
+                aria-label="Gravar áudio"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+
+              <button
+                type="submit"
+                disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || (!isE2EEActive && inputText.trim().length > 1000)}
+                className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
+                aria-label="Enviar mensagem direta"
+              >
+                <Send className="w-4 h-4 ml-0.5" />
+              </button>
+            </form>
+          )}
         </footer>
 
         <MessageActionsSheet
@@ -1870,14 +1976,14 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
               type="button"
               onClick={() => {
                 setShowAttachSheet(false);
-                videoInputRef.current?.click();
+                startAudioRecording();
               }}
               className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl skeuo-card active:scale-95 transition-all text-slate-700 dark:text-slate-200"
             >
-              <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-500 flex items-center justify-center border border-purple-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
-                <Video className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-xl bg-rose-500/20 text-rose-500 flex items-center justify-center border border-rose-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                <Mic className="w-6 h-6" />
               </div>
-              <span className="text-xs font-semibold">Vídeo</span>
+              <span className="text-xs font-semibold">Áudio</span>
             </button>
 
             <button

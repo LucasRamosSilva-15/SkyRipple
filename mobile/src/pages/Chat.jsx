@@ -14,13 +14,20 @@ import {
   Video,
   FileText,
   Clock,
-  RotateCcw
+  RotateCcw,
+  Mic
 } from 'lucide-react';
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { socket } from '../services/socket';
 import { apiRequest } from '../services/api';
 import { useKeyboard } from '../hooks/useKeyboard';
 import { useHaptics } from '../hooks/useHaptics';
+import { useAudioRecorder } from '../hooks/useAudioRecorder';
+import {
+  DOCUMENT_ACCEPT,
+  documentFileToAttachment,
+  formatDuration
+} from '../utils/attachments';
 import RoomMembersSheet from '../components/mobile/RoomMembersSheet';
 import MessageActionsSheet from '../components/mobile/MessageActionsSheet';
 import UserProfileSheet from '../components/mobile/UserProfileSheet';
@@ -405,6 +412,7 @@ export default function MobileChat() {
             isMe: isMe,
             image: msg.image_url || msg.image || null,
             video: msg.video_url || msg.video || null,
+            attachment: msg.attachment || (msg.attachment_url ? { url: msg.attachment_url, type: msg.attachment_type, name: msg.attachment_name, size: msg.attachment_size } : null),
             file: msg.file_url || msg.file || null,
             replyTo: msg.replyTo || msg.reply_to || null,
             reactions: msg.reactions || {},
@@ -541,6 +549,19 @@ export default function MobileChat() {
     }, 4000);
   };
 
+  const {
+    recording: isRecordingAudio,
+    seconds: recordingSeconds,
+    startRecording: startAudioRecording,
+    cancelRecording: cancelAudioRecording,
+    stopAndSendRecording: stopAudioRecording
+  } = useAudioRecorder({
+    onRecorded: async (att) => {
+      await dispatchDirectOrRoomAudio(att);
+    },
+    onError: showFileError
+  });
+
   const compressImage = (file, maxWidth = 1200, maxHeight = 1200, quality = 0.8) => {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -650,16 +671,14 @@ export default function MobileChat() {
   const handleFileSelect = async (file, type) => {
     if (!file) return;
 
-    const maxImageSize = 5 * 1024 * 1024;
-    const maxMediaSize = 10 * 1024 * 1024;
-
-    if (type === 'image' && file.size > maxImageSize) {
-      showFileError('Arquivo muito grande. Limite máximo: 5MB');
+    const maxBytes = 5 * 1024 * 1024;
+    if (type === 'video') {
+      showFileError('Vídeos não são suportados. Envie imagens, documentos ou áudios de até 5 MB.');
       return;
     }
 
-    if ((type === 'video' || type === 'file') && file.size > maxMediaSize) {
-      showFileError('Arquivo muito grande. Limite máximo: 10MB');
+    if (file.size > maxBytes) {
+      showFileError('Arquivo muito grande. Limite máximo: 5 MB.');
       return;
     }
 
@@ -678,28 +697,14 @@ export default function MobileChat() {
           extension
         });
         setImagePreview(compressedDataUrl);
-      } else if (type === 'video') {
-        const [thumbnail, dataUrl] = await Promise.all([
-          generateVideoThumbnail(file),
-          readFileAsDataUrl(file)
-        ]);
-        setSelectedAttachment({
-          type: 'video',
-          data: dataUrl,
-          thumbnail,
-          name: file.name,
-          size: file.size,
-          formattedSize,
-          extension
-        });
-        setImagePreview(null);
       } else if (type === 'file') {
-        const dataUrl = await readFileAsDataUrl(file);
+        const attachment = await documentFileToAttachment(file);
         setSelectedAttachment({
           type: 'file',
-          data: dataUrl,
-          name: file.name,
-          size: file.size,
+          attachment,
+          data: attachment.url,
+          name: attachment.name,
+          size: attachment.size,
           formattedSize,
           extension
         });
@@ -707,7 +712,7 @@ export default function MobileChat() {
       }
     } catch (err) {
       console.error('Erro ao processar anexo:', err);
-      showFileError('Falha ao processar arquivo.');
+      showFileError(err?.message || 'Falha ao processar arquivo.');
     }
   };
 
@@ -761,20 +766,13 @@ export default function MobileChat() {
     }
 
     const imageToSend = selectedAttachment?.type === 'image' ? selectedAttachment.data : (imagePreview || null);
-    const videoToSend = selectedAttachment?.type === 'video' ? selectedAttachment.data : null;
-    const fileToSend = selectedAttachment?.type === 'file' ? {
-      name: selectedAttachment.name,
-      size: selectedAttachment.formattedSize,
-      url: selectedAttachment.data,
-      extension: selectedAttachment.extension
-    } : null;
+    const attachmentToSend = selectedAttachment?.type === 'file' ? selectedAttachment.attachment : null;
 
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const retryPayload = {
       content: contentText,
       imageUrl: imageToSend,
-      videoUrl: videoToSend,
-      file: fileToSend,
+      attachment: attachmentToSend,
       replyTo: replyingTo
         ? {
             id: replyingTo.id,
@@ -807,8 +805,8 @@ export default function MobileChat() {
       text: contentText,
       content: contentText,
       image: imageToSend,
-      video: videoToSend,
-      file: fileToSend,
+      attachment: attachmentToSend,
+      file: attachmentToSend,
       replyTo: retryPayload.replyTo,
       reactions: {},
       time: formatTimeInTz(new Date()),
@@ -866,6 +864,42 @@ export default function MobileChat() {
       );
       showFileError(err?.message || 'Falha ao enviar mensagem.');
     }
+  };
+
+  const dispatchDirectOrRoomAudio = async (attachment) => {
+    const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const retryPayload = {
+      content: '',
+      imageUrl: null,
+      attachment,
+      replyTo: null
+    };
+    const tempMsg = {
+      id: tempId,
+      tempId,
+      status: 'sending',
+      _retryPayload: retryPayload,
+      room: String(currentRoomId),
+      roomId: currentRoomId,
+      userId: currentUserId,
+      user_id: currentUserId,
+      senderId: currentUserId,
+      sender: displayName,
+      userName: displayName,
+      sender_name: displayName,
+      author: displayName,
+      user: { id: currentUserId, displayName, name: displayName, email: currentUserEmail },
+      text: '',
+      content: '',
+      attachment,
+      time: formatTimeInTz(new Date()),
+      timestamp: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      isMine: true,
+      isMe: true
+    };
+    setMessages((prev) => [...prev, tempMsg]);
+    await dispatchRoomMessage(tempId, retryPayload);
   };
 
   const handleRetryMessage = async (msg) => {
@@ -1263,25 +1297,37 @@ export default function MobileChat() {
                         />
                       )}
 
-                      {msg.file && (
-                        <a
-                          href={typeof msg.file === 'string' ? msg.file : msg.file.url}
-                          download={typeof msg.file === 'object' ? (msg.file.name || 'arquivo') : 'arquivo'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-white/20 hover:bg-white/30 active:scale-98 transition-all text-white"
-                        >
-                          <FileText className="w-5 h-5 shrink-0" />
-                          <div className="min-w-0 text-left">
-                            <div className="text-xs font-semibold truncate">
-                              {typeof msg.file === 'object' ? (msg.file.name || 'Arquivo anexado') : 'Arquivo anexado'}
-                            </div>
-                            {typeof msg.file === 'object' && msg.file.size && (
-                              <div className="text-[10px] opacity-80">{msg.file.size}</div>
-                            )}
-                          </div>
-                        </a>
+                      {(msg.attachment?.url && (msg.attachment?.kind === 'audio' || (msg.attachment?.type || '').startsWith('audio/'))) && (
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={msg.attachment.url}
+                          className="max-w-[220px] h-10 mb-1"
+                        />
                       )}
+
+                      {(msg.file || (msg.attachment?.url && !(msg.attachment?.type || '').startsWith('audio/') && msg.attachment?.kind !== 'audio')) && (() => {
+                        const doc = msg.file || msg.attachment;
+                        return (
+                          <a
+                            href={typeof doc === 'string' ? doc : doc.url}
+                            download={typeof doc === 'object' ? (doc.name || 'arquivo') : 'arquivo'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-white/20 hover:bg-white/30 active:scale-98 transition-all text-white"
+                          >
+                            <FileText className="w-5 h-5 shrink-0" />
+                            <div className="min-w-0 text-left">
+                              <div className="text-xs font-semibold truncate">
+                                {typeof doc === 'object' ? (doc.name || 'Arquivo anexado') : 'Arquivo anexado'}
+                              </div>
+                              {typeof doc === 'object' && doc.size && (
+                                <div className="text-[10px] opacity-80">{formatFileSize(doc.size)}</div>
+                              )}
+                            </div>
+                          </a>
+                        );
+                      })()}
 
                       {msg.content || msg.text ? (
                         <span>{msg.content || msg.text}</span>
@@ -1418,25 +1464,37 @@ export default function MobileChat() {
                         />
                       )}
 
-                      {msg.file && (
-                        <a
-                          href={typeof msg.file === 'string' ? msg.file : msg.file.url}
-                          download={typeof msg.file === 'object' ? (msg.file.name || 'arquivo') : 'arquivo'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-slate-700/60 hover:bg-slate-700/80 active:scale-98 transition-all text-slate-100"
-                        >
-                          <FileText className="w-5 h-5 text-sky-400 shrink-0" />
-                          <div className="min-w-0 text-left">
-                            <div className="text-xs font-semibold truncate">
-                              {typeof msg.file === 'object' ? (msg.file.name || 'Arquivo anexado') : 'Arquivo anexado'}
-                            </div>
-                            {typeof msg.file === 'object' && msg.file.size && (
-                              <div className="text-[10px] text-slate-400">{msg.file.size}</div>
-                            )}
-                          </div>
-                        </a>
+                      {(msg.attachment?.url && (msg.attachment?.kind === 'audio' || (msg.attachment?.type || '').startsWith('audio/'))) && (
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={msg.attachment.url}
+                          className="max-w-[220px] h-10 mb-1"
+                        />
                       )}
+
+                      {(msg.file || (msg.attachment?.url && !(msg.attachment?.type || '').startsWith('audio/') && msg.attachment?.kind !== 'audio')) && (() => {
+                        const doc = msg.file || msg.attachment;
+                        return (
+                          <a
+                            href={typeof doc === 'string' ? doc : doc.url}
+                            download={typeof doc === 'object' ? (doc.name || 'arquivo') : 'arquivo'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2.5 p-2 px-3 mb-1.5 rounded-xl bg-slate-700/60 hover:bg-slate-700/80 active:scale-98 transition-all text-slate-100"
+                          >
+                            <FileText className="w-5 h-5 text-sky-400 shrink-0" />
+                            <div className="min-w-0 text-left">
+                              <div className="text-xs font-semibold truncate">
+                                {typeof doc === 'object' ? (doc.name || 'Arquivo anexado') : 'Arquivo anexado'}
+                              </div>
+                              {typeof doc === 'object' && doc.size && (
+                                <div className="text-[10px] text-slate-400">{formatFileSize(doc.size)}</div>
+                              )}
+                            </div>
+                          </a>
+                        );
+                      })()}
 
                       {msg.content || msg.text ? (
                         <span>{msg.content || msg.text}</span>
@@ -1663,7 +1721,7 @@ export default function MobileChat() {
         <input
           type="file"
           ref={fileInputRef}
-          accept="*/*"
+          accept={DOCUMENT_ACCEPT}
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.[0]) handleFileSelect(e.target.files[0], 'file');
@@ -1685,34 +1743,70 @@ export default function MobileChat() {
           </div>
         )}
 
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
-          <button
-            type="button"
-            onClick={() => setShowAttachSheet(true)}
-            className="w-11 h-11 shrink-0 rounded-2xl skeuo-card flex items-center justify-center text-slate-300 active:scale-95 transition-transform"
-            aria-label="Abrir menu de anexos"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+        {isRecordingAudio ? (
+          <div className="flex items-center gap-2 w-full py-1">
+            <div className="flex-1 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+              <span className="text-xs font-bold text-rose-600 dark:text-rose-300 tabular-nums">
+                Gravando áudio • {formatDuration(recordingSeconds)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={cancelAudioRecording}
+              className="w-11 h-11 shrink-0 rounded-full skeuo-card flex items-center justify-center text-slate-500 active:scale-95 transition-transform cursor-pointer"
+              aria-label="Cancelar gravação"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={stopAudioRecording}
+              className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
+              aria-label="Enviar áudio"
+            >
+              <Send className="w-4 h-4 ml-0.5" />
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowAttachSheet(true)}
+              className="w-11 h-11 shrink-0 rounded-2xl skeuo-card flex items-center justify-center text-slate-300 active:scale-95 transition-transform"
+              aria-label="Abrir menu de anexos"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
 
-          <input
-            type="text"
-            value={inputText}
-            onChange={handleInputChange}
-            onFocus={() => setTimeout(scrollToBottom, 150)}
-            placeholder={editingMessage ? 'Atualize a sua mensagem...' : 'Digite uma mensagem...'}
-            className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
-          />
+            <input
+              type="text"
+              value={inputText}
+              onChange={handleInputChange}
+              onFocus={() => setTimeout(scrollToBottom, 150)}
+              placeholder={editingMessage ? 'Atualize a sua mensagem...' : 'Digite uma mensagem...'}
+              className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
+            />
 
-          <button
-            type="submit"
-            disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || inputText.trim().length > 1000}
-            className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
-            aria-label="Enviar mensagem"
-          >
-            <Send className="w-4 h-4 ml-0.5" />
-          </button>
-        </form>
+            <button
+              type="button"
+              onClick={startAudioRecording}
+              className="w-11 h-11 shrink-0 rounded-full skeuo-card flex items-center justify-center text-sky-500 active:scale-95 transition-transform cursor-pointer"
+              aria-label="Gravar áudio"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
+
+            <button
+              type="submit"
+              disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || inputText.trim().length > 1000}
+              className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
+              aria-label="Enviar mensagem"
+            >
+              <Send className="w-4 h-4 ml-0.5" />
+            </button>
+          </form>
+        )}
       </footer>
 
       <RoomMembersSheet
@@ -1777,14 +1871,14 @@ export default function MobileChat() {
             type="button"
             onClick={() => {
               setShowAttachSheet(false);
-              videoInputRef.current?.click();
+              startAudioRecording();
             }}
             className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl skeuo-card active:scale-95 transition-all text-slate-200"
           >
-            <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center border border-purple-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
-              <Video className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center border border-rose-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+              <Mic className="w-6 h-6" />
             </div>
-            <span className="text-xs font-semibold">Vídeo</span>
+            <span className="text-xs font-semibold">Áudio</span>
           </button>
 
           <button
