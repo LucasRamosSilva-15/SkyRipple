@@ -184,6 +184,8 @@ router.post('/login', authLimiter, UsuarioController.login);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post('/oauth-sync', authLimiter, UsuarioController.oauthSync);
+router.post('/oauth-code', authMiddleware, UsuarioController.oauthCode);
+router.post('/oauth-exchange', authLimiter, UsuarioController.oauthExchange);
 
 /**
  * @swagger

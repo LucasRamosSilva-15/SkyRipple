@@ -1,8 +1,9 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { getAuthToken } from '../services/api';
 
 export default function PrivateRoute({ children }) {
-  const token = localStorage.getItem('chat_token');
+  const token = getAuthToken();
 
   if (!token) {
     return <Navigate to="/login" replace />;

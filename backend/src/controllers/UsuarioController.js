@@ -79,6 +79,36 @@ class UsuarioController {
     }
   }
 
+  async oauthCode(req, res) {
+    try {
+      const { state, supabaseAccessToken, supabaseRefreshToken } = req.body || {};
+      const result = await UserService.createOAuthCode(req.userId, {
+        state,
+        supabaseAccessToken,
+        supabaseRefreshToken
+      });
+      return res.status(201).json(result);
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
+  async oauthExchange(req, res) {
+    try {
+      const { code } = req.body || {};
+      const result = await UserService.exchangeOAuthCode(code);
+      return res.status(200).json({
+        user: toPublicUser(result.user),
+        token: result.token,
+        state: result.state,
+        supabaseAccessToken: result.supabaseAccessToken,
+        supabaseRefreshToken: result.supabaseRefreshToken
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
   async setPassword(req, res) {
     try {
       const { password, currentPassword } = req.body || {};

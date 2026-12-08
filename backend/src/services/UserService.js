@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const UserRepository = require('../repositories/UserRepository');
 const {
   hashPassword,
@@ -12,6 +13,18 @@ const {
   revokeUserTokens
 } = require('../utils/security');
 const { logSecurityEvent } = require('../utils/auditLogger');
+
+const OAUTH_CODE_TTL_MS = 60 * 1000;
+const oauthOneTimeCodes = new Map();
+
+const purgeExpiredOAuthCodes = () => {
+  const now = Date.now();
+  for (const [key, entry] of oauthOneTimeCodes.entries()) {
+    if (entry.expiresAt <= now) {
+      oauthOneTimeCodes.delete(key);
+    }
+  }
+};
 
 class UserService {
   async register(userData) {
@@ -280,6 +293,70 @@ class UserService {
     });
 
     return updatedUser;
+  }
+
+  async createOAuthCode(userId, { state = null, supabaseAccessToken = null, supabaseRefreshToken = null } = {}) {
+    if (!userId) {
+      throw new Error('Usuário não autenticado.');
+    }
+    const user = await UserRepository.findById(userId);
+    if (!user) {
+      throw new Error('Usuário não encontrado.');
+    }
+
+    purgeExpiredOAuthCodes();
+    const code = crypto.randomBytes(32).toString('hex');
+    oauthOneTimeCodes.set(code, {
+      userId: user.id,
+      state: state ? String(state) : null,
+      supabaseAccessToken: supabaseAccessToken || null,
+      supabaseRefreshToken: supabaseRefreshToken || null,
+      expiresAt: Date.now() + OAUTH_CODE_TTL_MS
+    });
+
+    return { code, expiresInSeconds: Math.floor(OAUTH_CODE_TTL_MS / 1000) };
+  }
+
+  async exchangeOAuthCode(code) {
+    if (!code || typeof code !== 'string') {
+      throw new Error('Código OAuth obrigatório.');
+    }
+
+    purgeExpiredOAuthCodes();
+    const entry = oauthOneTimeCodes.get(code);
+    if (!entry) {
+      throw new Error('Código OAuth inválido ou expirado.');
+    }
+    oauthOneTimeCodes.delete(code);
+
+    if (entry.expiresAt <= Date.now()) {
+      throw new Error('Código OAuth inválido ou expirado.');
+    }
+
+    const user = await UserRepository.findById(entry.userId);
+    if (!user) {
+      throw new Error('Usuário não encontrado.');
+    }
+
+    const token = generateToken({
+      id: user.id,
+      email: user.email
+    });
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        profilePhoto: user.profilePhoto,
+        role: user.role,
+        hasPassword: Boolean(user.password)
+      },
+      token,
+      state: entry.state,
+      supabaseAccessToken: entry.supabaseAccessToken,
+      supabaseRefreshToken: entry.supabaseRefreshToken
+    };
   }
 }
 

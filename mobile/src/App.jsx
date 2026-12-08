@@ -16,12 +16,19 @@ import MobileForgotPassword from './pages/ForgotPassword';
 import PrivateRoute from './components/PrivateRoute';
 import { NotificationProvider, useNotifications } from './context/NotificationContext';
 import { supabase, syncOAuthUserSession } from './services/supabase';
-import { clearAuthSession } from './services/api';
+import { apiRequest, clearAuthSession, getAuthToken, setAuthToken } from './services/api';
+import {
+  hydrateSession,
+  getSessionValue,
+  setSessionValue,
+  removeSessionValue
+} from './services/sessionStorage';
 import { socket } from './services/socket';
 import { initIdentity, clearCryptoCache } from './services/directCrypto';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
 import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 
 function AppLayout() {
   const location = useLocation();
@@ -59,96 +66,81 @@ function AppLayout() {
               rawUrl.startsWith('com.skyripple.app://');
 
             if (isAuthCallback) {
-              const token =
-                urlObj.searchParams.get('token') ||
-                urlObj.searchParams.get('access_token');
-              const refreshToken = urlObj.searchParams.get('refresh_token');
-              const userParam = urlObj.searchParams.get('user');
+              await Browser.close().catch(() => {});
 
-              if (token) {
-                localStorage.setItem('chat_token', token);
-                localStorage.setItem('token', token);
-                localStorage.setItem('chat_isLoggedIn', 'true');
+              const code = urlObj.searchParams.get('code');
+              const state = urlObj.searchParams.get('state');
+              const expectedState = getSessionValue('oauth_state');
 
-                if (refreshToken) {
-                  localStorage.setItem('refresh_token', refreshToken);
-                }
+              if (expectedState && state !== expectedState) {
+                console.warn('[DeepLink] Estado OAuth inválido ou divergente.');
+                removeSessionValue('oauth_state');
+                return;
+              }
+              removeSessionValue('oauth_state');
 
-                if (userParam) {
-                  try {
-                    const decodedUser = typeof userParam === 'string' ? decodeURIComponent(userParam) : userParam;
-                    const parsedUser = typeof decodedUser === 'string' ? JSON.parse(decodedUser) : decodedUser;
+              if (code) {
+                const exchanged = await apiRequest('/auth/oauth-exchange', {
+                  method: 'POST',
+                  body: JSON.stringify({ code })
+                });
 
-                    const primaryId =
-                      parsedUser?.id ||
-                      parsedUser?.sub ||
-                      parsedUser?.user_metadata?.sub ||
-                      parsedUser?.userId ||
-                      parsedUser?.uniqueUserId ||
-                      '';
+                if (exchanged?.token) {
+                  setAuthToken(exchanged.token);
+                  setSessionValue('chat_isLoggedIn', 'true');
+                  setSessionValue('chat_auth_provider', 'supabase');
 
+                  const parsedUser = exchanged.user;
+                  if (parsedUser) {
+                    const primaryId = parsedUser.id || parsedUser.userId || '';
                     const realName =
-                      parsedUser?.user_metadata?.full_name ||
-                      parsedUser?.user_metadata?.name ||
-                      parsedUser?.displayName ||
-                      parsedUser?.name ||
-                      (parsedUser?.email ? parsedUser.email.split('@')[0] : 'Usuário');
-
+                      parsedUser.displayName ||
+                      parsedUser.name ||
+                      (parsedUser.email ? parsedUser.email.split('@')[0] : 'Usuário');
                     const usernameHandle =
-                      parsedUser?.user_metadata?.user_name ||
-                      parsedUser?.username ||
-                      parsedUser?.handle ||
-                      (parsedUser?.email ? parsedUser.email.split('@')[0] : 'usuario');
+                      parsedUser.username ||
+                      (parsedUser.email ? parsedUser.email.split('@')[0] : 'usuario');
 
                     const normalizedUser = {
                       ...parsedUser,
-                      id: primaryId || parsedUser?.id,
-                      userId: primaryId || parsedUser?.userId,
+                      id: primaryId,
+                      userId: primaryId,
                       displayName: realName,
                       name: realName,
                       username: usernameHandle,
                       handle: usernameHandle
                     };
 
-                    localStorage.setItem('user', JSON.stringify(normalizedUser));
-                    localStorage.setItem('chat_displayName', realName);
-
+                    setSessionValue('user', JSON.stringify(normalizedUser));
+                    setSessionValue('chat_displayName', realName);
                     if (primaryId) {
-                      localStorage.setItem('chat_uniqueUserId', primaryId);
+                      setSessionValue('chat_uniqueUserId', primaryId);
                     }
-                    const photo =
-                      parsedUser.profilePhoto ||
-                      parsedUser.avatar_url ||
-                      parsedUser?.user_metadata?.avatar_url ||
-                      parsedUser?.user_metadata?.picture;
-                    if (photo) {
-                      localStorage.setItem('chat_profilePhoto', photo);
+                    if (parsedUser.profilePhoto) {
+                      setSessionValue('chat_profilePhoto', parsedUser.profilePhoto);
                     }
-                  } catch (userErr) {
-                    console.warn('[DeepLink] Erro ao extrair dados de user:', userErr);
                   }
-                }
 
-                if (refreshToken) {
-                  try {
-                    await supabase.auth.setSession({
-                      access_token: token,
-                      refresh_token: refreshToken
-                    });
-                  } catch (supabaseErr) {
-                    console.warn('[DeepLink] Erro ao sincronizar sessão Supabase:', supabaseErr);
+                  if (exchanged.supabaseAccessToken && exchanged.supabaseRefreshToken) {
+                    try {
+                      await supabase.auth.setSession({
+                        access_token: exchanged.supabaseAccessToken,
+                        refresh_token: exchanged.supabaseRefreshToken
+                      });
+                    } catch (supabaseErr) {
+                      console.warn('[DeepLink] Erro ao sincronizar sessão Supabase:', supabaseErr);
+                    }
                   }
+
+                  if (socket) {
+                    socket.auth = (cb) => cb({ token: getAuthToken() });
+                    socket.disconnect();
+                    socket.connect();
+                  }
+
+                  window.dispatchEvent(new Event('profileUpdated'));
+                  navigate('/rooms', { replace: true });
                 }
-
-                if (socket) {
-                  socket.auth = { token };
-                  socket.disconnect();
-                  socket.connect();
-                }
-
-                window.dispatchEvent(new Event('profileUpdated'));
-
-                navigate('/rooms', { replace: true });
               }
             }
           } catch (err) {
@@ -231,6 +223,11 @@ function AppLayout() {
       }
 
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
+        const authProvider = getSessionValue('chat_auth_provider');
+        const hasLocalToken = Boolean(getAuthToken());
+        if (authProvider === 'local' || (authProvider !== 'supabase' && hasLocalToken)) {
+          return;
+        }
         syncedSessionRef.current = null;
         Object.keys(localStorage).forEach((key) => {
           if (
@@ -351,7 +348,13 @@ function AppLayout() {
 }
 
 export default function App() {
+  const [isSessionHydrated, setIsSessionHydrated] = useState(false);
+
   useEffect(() => {
+    hydrateSession().finally(() => {
+      setIsSessionHydrated(true);
+    });
+
     const savedTheme = localStorage.getItem('theme');
     const isDark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) {
@@ -370,6 +373,14 @@ export default function App() {
 
     configureNativeApp();
   }, []);
+
+  if (!isSessionHydrated) {
+    return (
+      <div className="h-[100dvh] w-full bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-sky-500 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <NotificationProvider>

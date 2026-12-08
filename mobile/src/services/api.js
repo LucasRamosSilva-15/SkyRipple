@@ -1,25 +1,27 @@
+import {
+  getSessionValue,
+  setSessionValue,
+  removeSessionValue,
+  clearPersistedSession
+} from './sessionStorage';
+
 export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://webchat-9vqr.onrender.com';
 export const API_URL = import.meta.env.VITE_API_URL || 'https://webchat-9vqr.onrender.com/api';
 
 export const getAuthToken = () => {
-  return localStorage.getItem('chat_token');
+  return getSessionValue('chat_token');
 };
 
 export const setAuthToken = (token) => {
-  localStorage.setItem('chat_token', token);
+  setSessionValue('chat_token', token);
 };
 
 export const removeAuthToken = () => {
-  localStorage.removeItem('chat_token');
+  removeSessionValue('chat_token');
 };
 
 export const clearAuthSession = () => {
-  removeAuthToken();
-  localStorage.removeItem('chat_isLoggedIn');
-  localStorage.removeItem('chat_displayName');
-  localStorage.removeItem('chat_uniqueUserId');
-  localStorage.removeItem('chat_profilePhoto');
-  localStorage.removeItem('chat_profileDesc');
+  clearPersistedSession();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('profileUpdated'));
     window.dispatchEvent(new CustomEvent('sessionExpired'));

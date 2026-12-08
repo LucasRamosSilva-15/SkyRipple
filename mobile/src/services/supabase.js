@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { Browser } from '@capacitor/browser';
 import { apiRequest, setAuthToken } from './api';
+import { setSessionValue } from './sessionStorage';
 import { socket } from './socket';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 
@@ -8,6 +10,15 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishabl
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+const generateOAuthState = () => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+};
 
 export const handleGoogleSignIn = async () => {
   try {
@@ -47,15 +58,21 @@ export const handleGoogleSignIn = async () => {
       ? (import.meta.env.VITE_FRONTEND_URL || 'https://web-chat-project-web2.vercel.app')
       : window.location.origin;
 
-    const redirectUrl = `${webBase}/auth/callback?source=mobile`;
+    const state = generateOAuthState();
+    setSessionValue('oauth_state', state);
+    const redirectUrl = `${webBase}/auth/callback?source=mobile&state=${encodeURIComponent(state)}`;
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: redirectUrl
+        redirectTo: redirectUrl,
+        skipBrowserRedirect: Boolean(isNative)
       }
     });
     if (error) throw error;
+    if (isNative && data?.url) {
+      await Browser.open({ url: data.url });
+    }
     return data;
   } catch (error) {
     console.error('Erro na autenticação com a Google:', error.message);
@@ -93,13 +110,14 @@ export const syncOAuthUserSession = async (session) => {
     const resolvedName = data.user?.displayName || data.user?.name || realName;
     const resolvedHandle = data.user?.username || usernameHandle;
 
-    localStorage.setItem('chat_isLoggedIn', 'true');
-    localStorage.setItem('chat_displayName', resolvedName);
-    localStorage.setItem('chat_uniqueUserId', data.user?.id || user.id);
+    setSessionValue('chat_isLoggedIn', 'true');
+    setSessionValue('chat_auth_provider', 'supabase');
+    setSessionValue('chat_displayName', resolvedName);
+    setSessionValue('chat_uniqueUserId', data.user?.id || user.id);
 
     const photo = data.user?.profilePhoto || avatar_url;
     if (photo) {
-      localStorage.setItem('chat_profilePhoto', photo);
+      setSessionValue('chat_profilePhoto', photo);
     }
 
     const normalizedUser = {
@@ -113,7 +131,7 @@ export const syncOAuthUserSession = async (session) => {
       email: email,
       avatar_url: photo
     };
-    localStorage.setItem('user', JSON.stringify(normalizedUser));
+    setSessionValue('user', JSON.stringify(normalizedUser));
 
     if (socket) {
       socket.auth = { token: data.token };

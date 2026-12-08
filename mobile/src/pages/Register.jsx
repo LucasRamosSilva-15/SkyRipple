@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { User, Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, MailCheck, ArrowLeft } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../services/api';
+import { setSessionValue } from '../services/sessionStorage';
 import { socket } from '../services/socket';
 import { supabase, handleGoogleSignIn } from '../services/supabase';
 import OtpCodeInput from '../components/common/OtpCodeInput';
@@ -103,9 +104,10 @@ export default function MobileRegister() {
         });
         if (fallback?.token) {
           setAuthToken(fallback.token);
-          localStorage.setItem('chat_isLoggedIn', 'true');
-          localStorage.setItem('chat_displayName', fallback.user?.name || name.trim());
-          localStorage.setItem('chat_uniqueUserId', fallback.user?.id || 'user_' + Date.now());
+          setSessionValue('chat_isLoggedIn', 'true');
+          setSessionValue('chat_auth_provider', 'local');
+          setSessionValue('chat_displayName', fallback.user?.name || name.trim());
+          setSessionValue('chat_uniqueUserId', fallback.user?.id || 'user_' + Date.now());
           if (socket) {
             socket.auth = { token: fallback.token };
             socket.disconnect();
@@ -155,17 +157,18 @@ export default function MobileRegister() {
 
       if (registerData?.token) {
         setAuthToken(registerData.token);
+        setSessionValue('chat_auth_provider', 'local');
         if (socket) {
           socket.auth = { token: registerData.token };
         }
       }
 
-      localStorage.setItem('chat_isLoggedIn', 'true');
-      localStorage.setItem(
+      setSessionValue('chat_isLoggedIn', 'true');
+      setSessionValue(
         'chat_displayName',
         registerData?.user?.name || registerData?.user?.displayName || data?.user?.user_metadata?.name || name.trim()
       );
-      localStorage.setItem(
+      setSessionValue(
         'chat_uniqueUserId',
         registerData?.user?.id || data?.user?.id || 'user_' + Date.now()
       );

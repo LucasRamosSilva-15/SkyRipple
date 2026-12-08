@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, syncOAuthUserSession } from '../services/supabase';
+import { apiRequest } from '../services/api';
 
 export default function AuthCallback() {
   const navigate = useNavigate();
@@ -85,15 +86,22 @@ export default function AuthCallback() {
           localStorage.removeItem('auth_source');
           setStatusMessage('Retornando para o aplicativo SkyRipple...');
 
-          let deepLink = `skyripple://auth/callback?token=${encodeURIComponent(token)}`;
-          if (userToSend) {
-            deepLink += `&user=${encodeURIComponent(JSON.stringify(userToSend))}`;
-          }
-          if (refreshToken) {
-            deepLink += `&refresh_token=${encodeURIComponent(refreshToken)}`;
-          }
-          if (session?.access_token && session.access_token !== token) {
-            deepLink += `&access_token=${encodeURIComponent(session.access_token)}`;
+          const state = urlParams.get('state');
+          const codeData = await apiRequest('/auth/oauth-code', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              state: state || null,
+              supabaseAccessToken: session?.access_token || null,
+              supabaseRefreshToken: session?.refresh_token || null
+            })
+          });
+
+          let deepLink = `skyripple://auth/callback?code=${encodeURIComponent(codeData.code)}`;
+          if (state) {
+            deepLink += `&state=${encodeURIComponent(state)}`;
           }
 
           if (isMounted) {

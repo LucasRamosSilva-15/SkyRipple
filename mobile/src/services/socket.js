@@ -1,10 +1,10 @@
 import io from 'socket.io-client';
-import { BACKEND_URL, clearAuthSession } from './api';
+import { BACKEND_URL, clearAuthSession, getAuthToken } from './api';
 
 export const socket = io(BACKEND_URL, {
   autoConnect: false,
   auth: (cb) => {
-    cb({ token: localStorage.getItem('chat_token') });
+    cb({ token: getAuthToken() });
   }
 });
 
