@@ -134,7 +134,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   };
 
   const location = useLocation();
-  const { keyboardHeight } = useKeyboard();
+  const { keyboardHeight, isKeyboardVisible } = useKeyboard();
 
   const deduplicateConversations = (list) => {
     if (!Array.isArray(list)) return [];
@@ -692,8 +692,65 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       socket.emit('get_online_users');
     };
 
+    const handleReconnect = () => {
+      emitJoin();
+      const confirmed = messagesRef.current.filter(
+        (m) => !m.tempId && m.status !== 'sending' && m.status !== 'failed' && (m.created_at || m.timestamp)
+      );
+      const lastTs = confirmed.length > 0
+        ? (confirmed[confirmed.length - 1].created_at || confirmed[confirmed.length - 1].timestamp)
+        : null;
+      const deltaUrl = lastTs
+        ? `/directs/conversations/${convId}/messages?since=${encodeURIComponent(lastTs)}&limit=50`
+        : `/directs/conversations/${convId}/messages?limit=50`;
+
+      apiRequest(deltaUrl)
+        .then(async (response) => {
+          const rawList = Array.isArray(response) ? response : response?.messages || [];
+          if (!Array.isArray(rawList) || rawList.length === 0) return;
+          const decryptedList = await Promise.all(
+            rawList.map((m) => decryptIncoming(m, currentUserId, partnerId, convId))
+          );
+          if (selectedConvRef.current?.id !== convId) return;
+          const mappedDelta = decryptedList.map((m, index) => {
+            const isMe = checkIsMe(m);
+            return {
+              id: m.id || String(m.messageId || m._id || `delta_${Date.now()}_${index}`),
+              sender: m.user?.displayName || m.sender || m.userName || (isMe ? displayName : (selectedConv.name || 'Contato')),
+              sender_id: m.sender_id || m.senderId || m.user_id || m.userId || (isMe ? currentUserId : undefined),
+              sender_name: m.sender_name || (typeof m.sender === 'string' ? m.sender : m.sender?.displayName) || '',
+              text: m.content || m.text || '',
+              time: formatMessageTime(m.time, m.created_at || m.timestamp),
+              timestamp: m.timestamp || m.created_at || '',
+              created_at: m.created_at || m.timestamp || null,
+              isMine: isMe,
+              isMe: isMe,
+              image: m.image_url || m.image || (m.attachment?.type === 'image' || m.attachment?.type?.startsWith?.('image/') ? m.attachment.url : null) || null,
+              video: m.video_url || m.video || (m.attachment?.type === 'video' || m.attachment?.type?.startsWith?.('video/') ? m.attachment.url : null) || null,
+              attachment: m.attachment || null,
+              file: m.file_url || m.file || (m.attachment && m.attachment.type !== 'image' && m.attachment.type !== 'video' && !m.attachment.type?.startsWith?.('image/') && !m.attachment.type?.startsWith?.('video/') ? m.attachment : null) || null,
+              replyTo: m.replyTo || m.reply_to || null,
+              encrypted: Boolean(m.encrypted),
+              reactions: m.reactions || {}
+            };
+          });
+          setMessages((prev) => {
+            const existingIds = new Set(prev.filter((m) => m.id && !m.tempId).map((m) => m.id));
+            const fresh = mappedDelta.filter((m) => !existingIds.has(m.id));
+            if (fresh.length === 0) return prev;
+            const pending = prev.filter((m) => m.tempId || m.status === 'sending' || m.status === 'failed');
+            const confirmedPrev = prev.filter((m) => !m.tempId && m.status !== 'sending' && m.status !== 'failed');
+            const merged = [...confirmedPrev, ...fresh].sort(
+              (a, b) => new Date(a.created_at || a.timestamp || 0) - new Date(b.created_at || b.timestamp || 0)
+            );
+            return [...merged, ...pending];
+          });
+        })
+        .catch(() => {});
+    };
+
     emitJoin();
-    socket.on('connect', emitJoin);
+    socket.on('connect', handleReconnect);
 
     const handlePresenceUpdated = (data) => {
       if (!data || String(data.roomId) !== String(convId)) return;
@@ -861,7 +918,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
     return () => {
       setRoomOnlineUserIds(new Set());
-      socket.off('connect', emitJoin);
+      socket.off('connect', handleReconnect);
       socket.emit('leaveRoom', { roomId: String(convId), userId: currentUserId });
       socket.emit('leave_room', { roomId: String(convId), room: String(convId), userId: currentUserId });
       socket.off('roomPresenceUpdated', handlePresenceUpdated);
@@ -875,9 +932,17 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     };
   }, [selectedConv?.id, currentUserId, displayName, myId, myEmail]);
 
+  const messagesRef = useRef([]);
   useEffect(() => {
+    messagesRef.current = messages;
     scrollToBottom();
   }, [messages]);
+
+  useEffect(() => {
+    if (isKeyboardVisible) {
+      requestAnimationFrame(() => scrollToBottom());
+    }
+  }, [isKeyboardVisible]);
 
   const searchUsers = async (query) => {
     setLoadingUsers(true);
@@ -1906,7 +1971,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                 placeholder={isE2EEActive ? "Mensagem segura (E2EE)..." : "Digite uma mensagem..."}
                 value={inputText}
                 onChange={handleInputChange}
-                onFocus={() => setTimeout(scrollToBottom, 150)}
+                onFocus={() => requestAnimationFrame(() => scrollToBottom())}
                 className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2.5 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
               />
 

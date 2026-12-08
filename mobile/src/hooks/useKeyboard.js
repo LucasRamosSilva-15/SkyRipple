@@ -1,32 +1,61 @@
 import { useState, useEffect } from 'react';
+import { Keyboard } from '@capacitor/keyboard';
 
 export const useKeyboard = () => {
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const handles = [];
+    let active = true;
+
+    const setupNativeKeyboard = async () => {
+      try {
+        const willShow = await Keyboard.addListener('keyboardWillShow', () => {
+          if (active) setIsKeyboardVisible(true);
+        });
+        const didShow = await Keyboard.addListener('keyboardDidShow', () => {
+          if (active) setIsKeyboardVisible(true);
+        });
+        const willHide = await Keyboard.addListener('keyboardWillHide', () => {
+          if (active) {
+            setIsKeyboardVisible(false);
+            setKeyboardHeight(0);
+          }
+        });
+        const didHide = await Keyboard.addListener('keyboardDidHide', () => {
+          if (active) {
+            setIsKeyboardVisible(false);
+            setKeyboardHeight(0);
+          }
+        });
+        handles.push(willShow, didShow, willHide, didHide);
+      } catch {}
+    };
+
+    setupNativeKeyboard();
 
     const handleViewportChange = () => {
-      const windowHeight = window.innerHeight;
-      const viewportHeight = window.visualViewport.height;
-      const diff = windowHeight - viewportHeight;
-
+      if (!window.visualViewport) return;
+      const diff = window.innerHeight - window.visualViewport.height;
       if (diff > 150) {
         setIsKeyboardVisible(true);
         setKeyboardHeight(diff);
       } else {
-        setIsKeyboardVisible(false);
         setKeyboardHeight(0);
       }
     };
 
-    window.visualViewport.addEventListener('resize', handleViewportChange);
-    window.visualViewport.addEventListener('scroll', handleViewportChange);
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportChange);
+    }
 
     return () => {
-      window.visualViewport?.removeEventListener('resize', handleViewportChange);
-      window.visualViewport?.removeEventListener('scroll', handleViewportChange);
+      active = false;
+      handles.forEach((h) => h?.remove?.().catch?.(() => {}));
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', handleViewportChange);
+      }
     };
   }, []);
 

@@ -132,7 +132,7 @@ export default function MobileChat() {
     );
   };
 
-  const { keyboardHeight } = useKeyboard();
+  const { keyboardHeight, isKeyboardVisible } = useKeyboard();
   const [messages, setMessages] = useState(() => {
     try {
       if (!currentRoomId) return [];
@@ -228,9 +228,17 @@ export default function MobileChat() {
 
   const handleTouchMove = cancelPress;
 
+  const messagesRef = useRef([]);
   useEffect(() => {
+    messagesRef.current = messages;
     scrollToBottom();
   }, [messages]);
+
+  useEffect(() => {
+    if (isKeyboardVisible) {
+      requestAnimationFrame(() => scrollToBottom());
+    }
+  }, [isKeyboardVisible]);
 
   useEffect(() => {
     if (!currentRoomId) return;
@@ -302,11 +310,66 @@ export default function MobileChat() {
       socket.emit('get_online_users');
     };
 
+    const handleReconnect = () => {
+      emitJoin();
+      const confirmed = messagesRef.current.filter(
+        (m) => !m.tempId && m.status !== 'sending' && m.status !== 'failed' && (m.created_at || m.timestamp)
+      );
+      const lastTs = confirmed.length > 0
+        ? (confirmed[confirmed.length - 1].created_at || confirmed[confirmed.length - 1].timestamp)
+        : null;
+      const deltaUrl = lastTs
+        ? `/rooms/${currentRoomId}/messages?since=${encodeURIComponent(lastTs)}&limit=50`
+        : `/rooms/${currentRoomId}/messages?limit=50`;
+
+      apiRequest(deltaUrl)
+        .then((response) => {
+          const data = Array.isArray(response) ? response : response?.messages;
+          if (!Array.isArray(data) || data.length === 0) return;
+          const mappedDelta = data.map((m) => {
+            const isMe = checkIsMe(m);
+            return {
+              id: m.id || String(m._id || Date.now()),
+              sender: m.user?.displayName || m.sender || m.userName || m.user_name || 'Membro',
+              userId: m.user_id || m.userId,
+              avatar: m.user?.profilePhoto || m.avatar || null,
+              role: m.user?.role || m.role || 'user',
+              text: m.content || m.text || m.message || '',
+              content: m.content || m.text || m.message || '',
+              time: formatMessageTime(m.time, m.created_at || m.timestamp),
+              timestamp: m.timestamp || m.created_at || '',
+              created_at: m.created_at || m.timestamp || null,
+              isMine: isMe,
+              isMe: isMe,
+              image: m.image_url || m.image || null,
+              video: m.video_url || m.video || null,
+              attachment: m.attachment || (m.attachment_url ? { url: m.attachment_url, type: m.attachment_type, name: m.attachment_name, size: m.attachment_size } : null),
+              file: m.file_url || m.file || null,
+              replyTo: m.replyTo || m.reply_to || null,
+              reactions: m.reactions || {},
+              isEdited: m.isEdited || m.is_edited || false
+            };
+          });
+          setMessages((prev) => {
+            const existingIds = new Set(prev.filter((m) => m.id && !m.tempId).map((m) => m.id));
+            const fresh = mappedDelta.filter((m) => !existingIds.has(m.id));
+            if (fresh.length === 0) return prev;
+            const pending = prev.filter((m) => m.tempId || m.status === 'sending' || m.status === 'failed');
+            const confirmedPrev = prev.filter((m) => !m.tempId && m.status !== 'sending' && m.status !== 'failed');
+            const merged = [...confirmedPrev, ...fresh].sort(
+              (a, b) => new Date(a.created_at || a.timestamp || 0) - new Date(b.created_at || b.timestamp || 0)
+            );
+            return [...merged, ...pending];
+          });
+        })
+        .catch(() => {});
+    };
+
     if (!socket.connected) {
       socket.connect();
     }
     emitJoin();
-    socket.on('connect', emitJoin);
+    socket.on('connect', handleReconnect);
 
     const handlePresenceUpdated = (data) => {
       if (!data) return;
@@ -486,7 +549,7 @@ export default function MobileChat() {
     socket.on('message_error', handleSocketError);
 
     return () => {
-      socket.off('connect', emitJoin);
+      socket.off('connect', handleReconnect);
       socket.emit('leaveRoom', { roomId: String(currentRoomId), userId: currentUserId });
       socket.emit('leave_room', { room: String(currentRoomId), roomId: String(currentRoomId), userId: currentUserId });
       socket.off('receive_message', handleNewMessage);
@@ -1783,7 +1846,7 @@ export default function MobileChat() {
               type="text"
               value={inputText}
               onChange={handleInputChange}
-              onFocus={() => setTimeout(scrollToBottom, 150)}
+              onFocus={() => requestAnimationFrame(() => scrollToBottom())}
               placeholder={editingMessage ? 'Atualize a sua mensagem...' : 'Digite uma mensagem...'}
               className="skeuo-input flex-1 min-w-0 min-h-[44px] px-4 py-2 text-sm rounded-full text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
             />

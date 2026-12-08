@@ -164,16 +164,27 @@ function AppLayout() {
     };
 
     const listenerPromise = setupDeepLinkListener();
+    let backgroundDisconnectTimer = null;
     const stateListenerPromise = CapApp.addListener('appStateChange', ({ isActive }) => {
       try {
         if (!isActive) {
-          if (socket?.connected) {
-            socket.disconnect();
+          if (backgroundDisconnectTimer) {
+            clearTimeout(backgroundDisconnectTimer);
           }
+          backgroundDisconnectTimer = setTimeout(() => {
+            if (socket?.connected) {
+              socket.disconnect();
+            }
+            backgroundDisconnectTimer = null;
+          }, 9000);
         } else {
+          if (backgroundDisconnectTimer) {
+            clearTimeout(backgroundDisconnectTimer);
+            backgroundDisconnectTimer = null;
+          }
           const token = localStorage.getItem('chat_token');
           if (token && socket) {
-            socket.auth = { token };
+            socket.auth = (cb) => cb({ token: localStorage.getItem('chat_token') });
             if (!socket.connected) {
               socket.connect();
             } else {
@@ -185,6 +196,9 @@ function AppLayout() {
     }).catch(() => null);
 
     return () => {
+      if (backgroundDisconnectTimer) {
+        clearTimeout(backgroundDisconnectTimer);
+      }
       listenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
       stateListenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
     };
@@ -264,8 +278,8 @@ function AppLayout() {
   }, [navigate, location.pathname]);
 
   return (
-    <div className="h-[100dvh] bg-slate-200/60 dark:bg-slate-950 flex justify-center font-sans select-none overflow-hidden">
-      <div className="w-full max-w-md h-[100dvh] bg-slate-100 dark:bg-slate-900 flex flex-col relative shadow-2xl overflow-hidden">
+    <div className="h-full min-h-screen max-h-[100dvh] bg-slate-200/60 dark:bg-slate-950 flex justify-center font-sans select-none overflow-hidden">
+      <div className="w-full max-w-md h-full min-h-0 bg-slate-100 dark:bg-slate-900 flex flex-col relative shadow-2xl overflow-hidden">
         <Routes>
           <Route path="/login" element={<MobileLogin />} />
           <Route path="/register" element={<MobileRegister />} />
