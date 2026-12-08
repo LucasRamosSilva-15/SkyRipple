@@ -10,6 +10,8 @@ const SESSION_KEYS = [
   'chat_profilePhoto',
   'chat_profileDesc',
   'chat_auth_provider',
+  'chat_needsPassword',
+  'chat_email',
   'user',
   'oauth_state'
 ];

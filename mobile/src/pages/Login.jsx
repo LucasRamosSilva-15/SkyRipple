@@ -22,7 +22,7 @@ export default function MobileLogin() {
       localStorage.setItem('auth_source', 'mobile');
       const synced = await handleGoogleSignIn();
       if (synced?.token) {
-        navigate('/rooms', { replace: true });
+        navigate(synced.user?.hasPassword === false ? '/set-password' : '/rooms', { replace: true });
       }
     } catch (err) {
       setError(err.message || 'Erro ao conectar com a Google.');
@@ -43,7 +43,7 @@ export default function MobileLogin() {
 
     try {
       const cleanEmail = email.trim();
-      const cleanPassword = password.trim();
+      const cleanPassword = password;
       let data;
 
       try {
@@ -111,8 +111,8 @@ export default function MobileLogin() {
   };
 
   return (
-    <div className="anim-page-enter h-[100dvh] overflow-y-auto overscroll-y-contain skeuo-scrollbar bg-slate-100 dark:bg-slate-950 flex flex-col px-4 pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <div className="anim-fade-rise skeuo-card max-w-md mx-auto my-auto w-full p-6 sm:p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+    <div className="anim-page-enter min-h-[100dvh] overflow-y-auto overscroll-y-contain skeuo-scrollbar bg-slate-100 dark:bg-slate-950 flex flex-col justify-center px-4 pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <div className="anim-fade-rise skeuo-card max-w-md mx-auto w-full p-6 sm:p-8 rounded-3xl shadow-2xl relative overflow-hidden">
         <div className="text-center mb-6">
           <img
             src="/logo_512x512_transparente.svg"
@@ -147,6 +147,8 @@ export default function MobileLogin() {
                 placeholder="seu.email@exemplo.com"
                 required
                 autoComplete="email"
+                inputMode="email"
+                enterKeyHint="next"
                 className="skeuo-input w-full h-12 min-h-[48px] pl-11 pr-4 text-sm rounded-2xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-500"
               />
             </div>
@@ -173,6 +175,7 @@ export default function MobileLogin() {
                 placeholder="••••••••"
                 required
                 autoComplete="current-password"
+                enterKeyHint="go"
                 className="skeuo-input w-full h-12 min-h-[48px] pl-11 pr-12 text-sm rounded-2xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-500"
               />
               <button
@@ -212,7 +215,8 @@ export default function MobileLogin() {
         <button
           type="button"
           onClick={handleGoogleLogin}
-          className="btn-secondary-glossy min-h-[48px] w-full rounded-2xl font-semibold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-center gap-3 active:scale-[0.97] transition-all shadow-xs cursor-pointer"
+          disabled={loading}
+          className="btn-secondary-glossy min-h-[48px] w-full rounded-2xl font-semibold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-center gap-3 active:scale-[0.97] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path

@@ -30,7 +30,7 @@ export default function MobileRegister() {
       localStorage.setItem('auth_source', 'mobile');
       const synced = await handleGoogleSignIn();
       if (synced?.token) {
-        navigate('/rooms', { replace: true });
+        navigate(synced.user?.hasPassword === false ? '/set-password' : '/rooms', { replace: true });
       }
     } catch (err) {
       setError(err.message || 'Erro ao conectar com a Google.');
@@ -98,31 +98,7 @@ export default function MobileRegister() {
 
       setStep(2);
     } catch (err) {
-      try {
-        const fallback = await apiRequest('/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ name: name.trim(), email: email.trim(), password })
-        });
-        if (fallback?.token) {
-          setAuthToken(fallback.token);
-          setSessionValue('chat_isLoggedIn', 'true');
-          setSessionValue('chat_auth_provider', 'local');
-          setSessionValue('chat_displayName', fallback.user?.name || name.trim());
-          const resolvedUserId = fallback.user?.id || 'user_' + Date.now();
-          setSessionValue('chat_uniqueUserId', resolvedUserId);
-          await initIdentity(resolvedUserId).catch(() => null);
-          if (socket) {
-            socket.auth = { token: fallback.token };
-            socket.disconnect();
-            socket.connect();
-          }
-          window.dispatchEvent(new Event('profileUpdated'));
-          navigate('/rooms', { replace: true });
-          return;
-        }
-      } catch {
-      }
-      setError(err.message || 'Erro ao registrar conta. O e-mail pode já estar cadastrado.');
+      setError(err.message || 'Erro ao registrar conta. Verifique os dados e tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -158,12 +134,15 @@ export default function MobileRegister() {
         })
       });
 
-      if (registerData?.token) {
-        setAuthToken(registerData.token);
-        setSessionValue('chat_auth_provider', 'local');
-        if (socket) {
-          socket.auth = { token: registerData.token };
-        }
+      if (!registerData?.token) {
+        setError('Não foi possível concluir o cadastro no servidor. Tente novamente.');
+        return;
+      }
+
+      setAuthToken(registerData.token);
+      setSessionValue('chat_auth_provider', 'local');
+      if (socket) {
+        socket.auth = { token: registerData.token };
       }
 
       setSessionValue('chat_isLoggedIn', 'true');
@@ -219,8 +198,8 @@ export default function MobileRegister() {
   };
 
   return (
-    <div className="anim-page-enter h-[100dvh] overflow-y-auto overscroll-y-contain skeuo-scrollbar bg-slate-100 dark:bg-slate-950 flex flex-col px-4 pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <div className="anim-fade-rise skeuo-card max-w-md mx-auto my-auto w-full p-6 sm:p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+    <div className="anim-page-enter min-h-[100dvh] overflow-y-auto overscroll-y-contain skeuo-scrollbar bg-slate-100 dark:bg-slate-950 flex flex-col justify-center px-4 pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <div className="anim-fade-rise skeuo-card max-w-md mx-auto w-full p-6 sm:p-8 rounded-3xl shadow-2xl relative overflow-hidden">
         {step === 1 ? (
           <>
             <div className="text-center mb-6">
@@ -254,6 +233,8 @@ export default function MobileRegister() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Seu nome"
+                    autoComplete="name"
+                    enterKeyHint="next"
                     className="skeuo-input w-full pl-10 pr-4 py-2.5 text-sm rounded-xl"
                     required
                   />
@@ -271,6 +252,9 @@ export default function MobileRegister() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seu.email@exemplo.com"
+                    autoComplete="email"
+                    inputMode="email"
+                    enterKeyHint="next"
                     className="skeuo-input w-full pl-10 pr-4 py-2.5 text-sm rounded-xl"
                     required
                   />
@@ -288,6 +272,8 @@ export default function MobileRegister() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Mínimo 6 caracteres"
+                    autoComplete="new-password"
+                    enterKeyHint="next"
                     className="skeuo-input w-full pl-10 pr-10 py-2.5 text-sm rounded-xl"
                     required
                   />
@@ -328,6 +314,8 @@ export default function MobileRegister() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita sua senha"
+                    autoComplete="new-password"
+                    enterKeyHint="done"
                     className="skeuo-input w-full pl-10 pr-10 py-2.5 text-sm rounded-xl"
                     required
                   />
@@ -381,7 +369,8 @@ export default function MobileRegister() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="btn-secondary-glossy w-full min-h-[44px] rounded-2xl font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2.5 active:scale-95 transition-transform cursor-pointer"
+              disabled={loading}
+              className="btn-secondary-glossy w-full min-h-[44px] rounded-2xl font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2.5 active:scale-95 transition-transform disabled:opacity-60 cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path

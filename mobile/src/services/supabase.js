@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { Browser } from '@capacitor/browser';
 import { apiRequest, setAuthToken } from './api';
-import { setSessionValue } from './sessionStorage';
+import { setSessionValue, removeSessionValue } from './sessionStorage';
 import { socket } from './socket';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 
@@ -114,6 +114,14 @@ export const syncOAuthUserSession = async (session) => {
     setSessionValue('chat_auth_provider', 'supabase');
     setSessionValue('chat_displayName', resolvedName);
     setSessionValue('chat_uniqueUserId', data.user?.id || user.id);
+    if (email) {
+      setSessionValue('chat_email', email);
+    }
+    if (data.user?.hasPassword === false) {
+      setSessionValue('chat_needsPassword', 'true');
+    } else {
+      removeSessionValue('chat_needsPassword');
+    }
 
     const photo = data.user?.profilePhoto || avatar_url;
     if (photo) {

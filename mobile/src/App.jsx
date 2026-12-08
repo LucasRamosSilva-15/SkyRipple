@@ -13,6 +13,7 @@ import MobileSuporte from './pages/Suporte';
 import MobileLogin from './pages/Login';
 import MobileRegister from './pages/Register';
 import MobileForgotPassword from './pages/ForgotPassword';
+import MobileSetPassword from './pages/SetPassword';
 import PrivateRoute from './components/PrivateRoute';
 import { NotificationProvider, useNotifications } from './context/NotificationContext';
 import { supabase, syncOAuthUserSession } from './services/supabase';
@@ -38,7 +39,7 @@ function AppLayout() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDirectChatOpen, setIsDirectChatOpen] = useState(false);
   const isChatScreen = location.pathname.startsWith('/chat');
-  const isAuthScreen = ['/login', '/register', '/forgot-password'].includes(location.pathname);
+  const isAuthScreen = ['/login', '/register', '/forgot-password', '/set-password'].includes(location.pathname);
   const isInsideChat = isChatScreen || (location.pathname === '/directs' && isDirectChatOpen);
   const showBottomNav = !isInsideChat && !isAuthScreen;
 
@@ -113,6 +114,14 @@ function AppLayout() {
 
                     setSessionValue('user', JSON.stringify(normalizedUser));
                     setSessionValue('chat_displayName', realName);
+                    if (parsedUser.email) {
+                      setSessionValue('chat_email', parsedUser.email);
+                    }
+                    if (parsedUser.hasPassword === false) {
+                      setSessionValue('chat_needsPassword', 'true');
+                    } else {
+                      removeSessionValue('chat_needsPassword');
+                    }
                     if (primaryId) {
                       setSessionValue('chat_uniqueUserId', primaryId);
                     }
@@ -139,7 +148,7 @@ function AppLayout() {
                   }
 
                   window.dispatchEvent(new Event('profileUpdated'));
-                  navigate('/rooms', { replace: true });
+                  navigate(parsedUser?.hasPassword === false ? '/set-password' : '/rooms', { replace: true });
                 }
               }
             }
@@ -215,6 +224,37 @@ function AppLayout() {
   }, [location.pathname]);
 
   useEffect(() => {
+    const backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (isNotificationsOpen) {
+        setIsNotificationsOpen(false);
+        return;
+      }
+
+      const evt = new CustomEvent('androidBackButton', { cancelable: true });
+      const notCancelled = window.dispatchEvent(evt);
+      if (!notCancelled) {
+        return;
+      }
+
+      const rootPaths = ['/rooms', '/login', '/set-password'];
+      if (rootPaths.includes(location.pathname) || !canGoBack) {
+        if (typeof CapApp.minimizeApp === 'function') {
+          CapApp.minimizeApp().catch(() => CapApp.exitApp?.().catch(() => {}));
+        } else {
+          CapApp.exitApp?.().catch(() => {});
+        }
+        return;
+      }
+
+      navigate(-1);
+    }).catch(() => null);
+
+    return () => {
+      backListenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
+    };
+  }, [isNotificationsOpen, location.pathname, navigate]);
+
+  useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       const currentPath = location.pathname || window.location.pathname;
 
@@ -284,6 +324,7 @@ function AppLayout() {
           <Route path="/" element={<Navigate to="/rooms" replace />} />
 
           <Route element={<PrivateRoute />}>
+            <Route path="/set-password" element={<MobileSetPassword />} />
             <Route path="/rooms" element={<MobileRooms onOpenNotifications={() => setIsNotificationsOpen(true)} unreadCount={unreadCount} />} />
             <Route path="/chat" element={<MobileChat />} />
             <Route path="/chat/:roomId" element={<MobileChat />} />

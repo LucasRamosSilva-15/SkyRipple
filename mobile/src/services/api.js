@@ -94,7 +94,10 @@ export const apiRequest = async (endpoint, options = {}) => {
       }
     }
 
-    throw new Error(errorMessage);
+    const err = new Error(errorMessage);
+    err.status = response.status;
+    err.response = { status: response.status };
+    throw err;
   }
 
   const contentType = response.headers.get('content-type');
