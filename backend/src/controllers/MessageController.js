@@ -4,7 +4,14 @@ const { handleError } = require('./errorHandler');
 class MessageController {
   async send(req, res) {
     try {
-      const message = await MessageService.sendMessage(req.params.roomId, req.userId, req.body.content, req.body.imageUrl, req.body.attachment);
+      const message = await MessageService.sendMessage(
+        req.params.roomId,
+        req.userId,
+        req.body.content,
+        req.body.imageUrl,
+        req.body.attachment,
+        { tempId: req.body.tempId }
+      );
       return res.status(201).json(message);
     } catch (error) {
       return handleError(res, error);

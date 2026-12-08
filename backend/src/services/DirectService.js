@@ -175,7 +175,7 @@ class DirectService {
     return { messages, hasMore, nextCursor, nextSince: nextSince || null };
   }
 
-  async sendMessage(conversationId, senderId, content, imageUrl, attachment = null) {
+  async sendMessage(conversationId, senderId, content, imageUrl, attachment = null, { tempId } = {}) {
     const validAttachment = validateAttachment(attachment);
     if (!senderId) {
       throw new Error('Usuário não autenticado.');
@@ -229,8 +229,12 @@ class DirectService {
     } catch (e) {
       console.error('Falha ao gerar notificação de mensagem direta:', e);
     }
-    return {
+    const responsePayload = {
+      id: newMsg.id,
       messageId: newMsg.id,
+      tempId,
+      conversationId,
+      room: String(conversationId),
       sender: senderDisplayName,
       sender_name: senderDisplayName,
       author: senderDisplayName,
@@ -238,13 +242,22 @@ class DirectService {
       avatar: newMsg.sender?.profilePhoto || null,
       user_id: newMsg.sender_id,
       userId: newMsg.sender_id,
+      sender_id: newMsg.sender_id,
+      content: newMsg.content || '',
       text: newMsg.content || '',
       time: timeFormatted,
       created_at: newMsg.created_at,
       isMe: true,
       image: newMsg.image_url || null,
+      image_url: newMsg.image_url || null,
       attachment: toAttachmentView(newMsg)
     };
+
+    if (global.io) {
+      global.io.to(String(conversationId)).emit('receive_message', responsePayload);
+    }
+
+    return responsePayload;
   }
 
   async setPublicKey(userId, publicKey) {

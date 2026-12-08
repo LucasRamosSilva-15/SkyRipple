@@ -33,8 +33,8 @@ class DirectController {
 
   async sendMessage(req, res) {
     try {
-      const { content, imageUrl, attachment } = req.body;
-      const message = await DirectService.sendMessage(req.params.id, req.userId, content, imageUrl, attachment);
+      const { content, imageUrl, attachment, tempId } = req.body;
+      const message = await DirectService.sendMessage(req.params.id, req.userId, content, imageUrl, attachment, { tempId });
       return res.status(201).json(message);
     } catch (error) {
       return handleError(res, error);

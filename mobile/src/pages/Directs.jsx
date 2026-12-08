@@ -18,7 +18,9 @@ import {
   Plus,
   Video,
   FileText,
-  AlertTriangle
+  AlertTriangle,
+  Clock,
+  RotateCcw
 } from 'lucide-react';
 import MobileHeader from '../components/mobile/MobileHeader';
 import MobileSheet from '../components/mobile/MobileSheet';
@@ -740,23 +742,26 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
           .catch(() => {});
       }
       const isMine = checkIsMe(msg);
+      const incomingId = msg.id || msg.messageId;
 
       setMessages((prev) => {
-        if (msg.id && prev.some((m) => m.id === msg.id)) {
+        if (incomingId && prev.some((m) => m.id === incomingId && !m.tempId)) {
           return prev;
         }
 
         if (isMine) {
           const tempIdx = prev.findIndex((m) =>
-            (m.tempId && (m.tempId === rawMsg.tempId || m.tempId === msg.tempId)) ||
+            (m.tempId && (m.tempId === rawMsg.tempId || m.tempId === msg.tempId || m.tempId === rawMsg.messageId)) ||
             (m.tempId && (m.isMine || m.isMe) && (m.text === (msg.content || msg.text)))
           );
 
           if (tempIdx !== -1) {
             const updated = [...prev];
             updated[tempIdx] = {
-              id: msg.id || updated[tempIdx].id,
+              id: incomingId || updated[tempIdx].id,
               tempId: undefined,
+              status: 'sent',
+              _retryPayload: undefined,
               sender: msg.user?.displayName || msg.sender || msg.userName || displayName,
               sender_id: msg.sender_id || msg.senderId || currentUserId,
               text: msg.content || msg.text || '',
@@ -819,11 +824,18 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       setMessages((prev) => prev.filter(m => m.id !== messageId));
     };
 
+    const handleSocketError = (payload) => {
+      const errText = payload?.error || 'Erro ao processar mensagem no servidor.';
+      showFileError(errText);
+    };
+
     socket.on('receive_message', handleReceiveMessage);
     socket.on('typing_direct', handleTypingDirect);
     socket.on('stop_typing_direct', handleStopTypingDirect);
     socket.on('direct_read_receipt', handleReadReceipt);
     socket.on('delete_message', handleDeleteMessage);
+    socket.on('rate_limit_error', handleSocketError);
+    socket.on('message_error', handleSocketError);
 
     return () => {
       setRoomOnlineUserIds(new Set());
@@ -836,6 +848,8 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
       socket.off('stop_typing_direct', handleStopTypingDirect);
       socket.off('direct_read_receipt', handleReadReceipt);
       socket.off('delete_message', handleDeleteMessage);
+      socket.off('rate_limit_error', handleSocketError);
+      socket.off('message_error', handleSocketError);
     };
   }, [selectedConv?.id, currentUserId, displayName, myId, myEmail]);
 
@@ -976,6 +990,11 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     }
 
     const textToSend = inputText.trim();
+    if (!isE2EEActive && textToSend.length > 1000) {
+      showFileError('A mensagem excede o limite máximo de 1.000 caracteres.');
+      return;
+    }
+
     const imageToSend = selectedAttachment?.type === 'image' ? selectedAttachment.data : (imagePreview || null);
     const videoToSend = selectedAttachment?.type === 'video' ? selectedAttachment.data : null;
     const fileToSend = selectedAttachment?.type === 'file' ? {
@@ -1008,6 +1027,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     const tempMsg = {
       id: tempId,
       tempId,
+      status: 'sending',
       sender: displayName,
       text: textToSend,
       content: textToSend,
@@ -1024,64 +1044,84 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
     setMessages((prev) => [...prev, tempMsg]);
 
+    let cryptoEntry = null;
     try {
-      let cryptoEntry = null;
+      cryptoEntry = await getConversationCrypto(currentUserId, selectedConv.partnerId);
+    } catch {
+      cryptoEntry = null;
+    }
+
+    const hasCrypto = Boolean(cryptoEntry);
+    setIsE2EEActive(hasCrypto);
+
+    if (!hasCrypto && textToSend.length > 1000) {
+      setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
+      setInputText(textToSend);
+      showFileError('A mensagem excede o limite máximo de 1.000 caracteres.');
+      return;
+    }
+
+    let payloadContent = textToSend;
+    if (cryptoEntry) {
       try {
-        cryptoEntry = await getConversationCrypto(currentUserId, selectedConv.partnerId);
+        payloadContent = await encryptMessage(cryptoEntry, selectedConv.id, {
+          text: textToSend,
+          image: imageToSend,
+          attachment: attachmentToSend
+        });
       } catch {
-        cryptoEntry = null;
+        payloadContent = textToSend;
       }
+    }
 
-      const hasCrypto = Boolean(cryptoEntry);
-      setIsE2EEActive(hasCrypto);
-
-      let payloadContent = textToSend;
-
-      if (cryptoEntry) {
-        try {
-          payloadContent = await encryptMessage(cryptoEntry, selectedConv.id, {
-            text: textToSend,
-            image: imageToSend,
-            attachment: attachmentToSend
-          });
-        } catch {
-          payloadContent = textToSend;
-        }
-      }
-
-      socket.emit('send_message', {
-        room: selectedConv.id,
+    const retryPayload = {
+      conversationId: selectedConv.id,
+      body: {
         content: payloadContent,
-        sender: displayName,
-        userId: currentUserId,
+        imageUrl: imageToSend,
+        videoUrl: videoToSend,
+        attachment: attachmentToSend,
         replyTo: replyToSend,
-        timestamp: tempMsg.time,
-        tempId,
-        image: imageToSend,
-        video: videoToSend,
-        file: fileToSend,
-        attachment: attachmentToSend
-      });
-
-      const response = await apiRequest(`/directs/conversations/${selectedConv.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({
-          content: payloadContent,
-          imageUrl: imageToSend,
-          videoUrl: videoToSend,
-          attachment: attachmentToSend,
-          replyTo: replyToSend,
-          tempId
-        })
-      });
-
-      if (response?.id || response?.message?.id) {
-        const realId = response.id || response.message.id;
-        setMessages((prev) => prev.map((m) => (m.tempId === tempId ? { ...m, id: realId, tempId: undefined } : m)));
+        tempId
+      },
+      previewMeta: {
+        textToSend,
+        imageToSend,
+        videoToSend,
+        fileToSend
       }
+    };
 
+    setMessages((prev) =>
+      prev.map((m) => (m.tempId === tempId ? { ...m, _retryPayload: retryPayload } : m))
+    );
+
+    await dispatchDirectMessage(tempId, retryPayload);
+  };
+
+  const dispatchDirectMessage = async (tempId, retryPayload) => {
+    try {
+      const response = await apiRequest(`/directs/conversations/${retryPayload.conversationId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(retryPayload.body)
+      });
+
+      const realId = response?.id || response?.messageId || response?.message?.id;
+      setMessages((prev) => {
+        const alreadySynced = realId && prev.some((m) => m.id === realId && m.tempId !== tempId);
+        if (alreadySynced) {
+          return prev.filter((m) => m.tempId !== tempId);
+        }
+        return prev.map((m) =>
+          m.tempId === tempId || m.id === tempId
+            ? { ...m, id: realId || m.id, tempId: undefined, status: 'sent', _retryPayload: undefined }
+            : m
+        );
+      });
+
+      const { textToSend, imageToSend, videoToSend, fileToSend } = retryPayload.previewMeta;
       setConversations((prev) => prev.map(c => {
-        if (c.id === selectedConv.id) {
+        if (c.id === retryPayload.conversationId) {
           let lastMsg = textToSend;
           if (!lastMsg) {
             if (imageToSend) lastMsg = 'Foto enviada';
@@ -1098,8 +1138,25 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
         return c;
       }));
     } catch (err) {
-      console.warn('Erro ao enviar mensagem direta:', err.message);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.tempId === tempId || m.id === tempId
+            ? { ...m, status: 'failed' }
+            : m
+        )
+      );
+      showFileError(err?.message || 'Erro ao enviar mensagem direta.');
     }
+  };
+
+  const handleRetryMessage = async (msg) => {
+    if (!msg?.tempId || !msg?._retryPayload) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.tempId === msg.tempId ? { ...m, status: 'sending' } : m
+      )
+    );
+    await dispatchDirectMessage(msg.tempId, msg._retryPayload);
   };
 
   const handleTouchStart = (e, msg) => {
@@ -1363,9 +1420,31 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
                         >
                           {formatMessageTime(msg.time, msg.created_at || msg.timestamp)}
                         </span>
-                        <CheckCheck className={`w-3.5 h-3.5 stroke-[2.5] ${msg.read ? 'text-sky-200' : 'text-white'}`} />
+                        {msg.status === 'sending' ? (
+                          <Clock className="w-3 h-3 text-sky-100/80 animate-pulse" />
+                        ) : msg.status === 'failed' ? (
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-200" />
+                        ) : (
+                          <CheckCheck className={`w-3.5 h-3.5 stroke-[2.5] ${msg.read ? 'text-sky-200' : 'text-white'}`} />
+                        )}
                       </div>
                     </div>
+
+                    {msg.status === 'failed' && (
+                      <div className="flex items-center gap-2 mt-1 mr-1">
+                        <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          Falha ao enviar
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRetryMessage(msg)}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-600 dark:text-rose-300 active:scale-95 transition-transform cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Tentar novamente</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </React.Fragment>
               );
@@ -1615,6 +1694,20 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
             }}
           />
 
+          {!isE2EEActive && inputText.length >= 800 && (
+            <div className="flex justify-end px-2 mb-1">
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  inputText.length > 1000
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              >
+                {inputText.length}/1000
+              </span>
+            </div>
+          )}
+
           <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
             <button
               type="button"
@@ -1636,7 +1729,7 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
 
             <button
               type="submit"
-              disabled={!inputText.trim() && !imagePreview && !selectedAttachment}
+              disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || (!isE2EEActive && inputText.trim().length > 1000)}
               className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
               aria-label="Enviar mensagem direta"
             >

@@ -3,10 +3,10 @@ const RoomMemberRepository = require('../repositories/RoomMemberRepository');
 const { sanitizeText } = require('../utils/security');
 const { logSecurityEvent } = require('../utils/auditLogger');
 const { parseHistoryParams } = require('../utils/pagination');
-const { validateAttachment } = require('../utils/attachments');
+const { validateAttachment, toAttachmentView } = require('../utils/attachments');
 
 class MessageService {
-  async sendMessage(roomId, userId, content, imageUrl, attachment = null) {
+  async sendMessage(roomId, userId, content, imageUrl, attachment = null, { tempId } = {}) {
     const cleanContent = content ? sanitizeText(content) : content;
     const validAttachment = validateAttachment(attachment);
 
@@ -25,6 +25,42 @@ class MessageService {
       image_url: imageUrl,
       ...(validAttachment || {})
     });
+
+    if (global.io && newMessage) {
+      const plain = typeof newMessage.toJSON === 'function' ? newMessage.toJSON() : newMessage;
+      let userObj = plain.user || null;
+      if (!userObj) {
+        try {
+          const UserRepository = require('../repositories/UserRepository');
+          const found = await UserRepository.findById(userId);
+          if (found) {
+            userObj = {
+              id: found.id,
+              displayName: found.displayName || found.name,
+              name: found.name,
+              profilePhoto: found.profilePhoto || null
+            };
+          }
+        } catch {}
+      }
+      const resolvedName = userObj?.displayName || userObj?.name || plain.user_name || 'Usuário';
+      global.io.to(String(roomId)).emit('receive_message', {
+        ...plain,
+        id: plain.id,
+        messageId: plain.id,
+        tempId,
+        room: String(roomId),
+        room_id: roomId,
+        user_id: userId,
+        userId,
+        user: userObj,
+        user_name: resolvedName,
+        userName: resolvedName,
+        sender_name: resolvedName,
+        sender: resolvedName,
+        attachment: toAttachmentView(plain)
+      });
+    }
 
     return newMessage;
   }

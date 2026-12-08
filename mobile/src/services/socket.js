@@ -3,8 +3,8 @@ import { BACKEND_URL, clearAuthSession } from './api';
 
 export const socket = io(BACKEND_URL, {
   autoConnect: false,
-  auth: {
-    token: localStorage.getItem('chat_token')
+  auth: (cb) => {
+    cb({ token: localStorage.getItem('chat_token') });
   }
 });
 

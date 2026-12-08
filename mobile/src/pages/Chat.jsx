@@ -12,7 +12,9 @@ import {
   AlertTriangle,
   Plus,
   Video,
-  FileText
+  FileText,
+  Clock,
+  RotateCcw
 } from 'lucide-react';
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { socket } from '../services/socket';
@@ -351,16 +353,19 @@ export default function MobileChat() {
 
     const handleNewMessage = (msg) => {
       const isMe = checkIsMe(msg);
+      const incomingId = msg.id || msg.messageId;
       setMessages((prev) => {
-        if (msg.id && prev.some((m) => m.id === msg.id)) return prev;
+        if (incomingId && prev.some((m) => m.id === incomingId && !m.tempId)) return prev;
 
         if (isMe) {
           const tempIdx = prev.findIndex(
             (m) =>
               (m.isMine || m.isMe) &&
-              (m.id === msg.messageId ||
+              ((m.tempId && (m.tempId === msg.tempId || m.tempId === msg.messageId)) ||
+                m.id === msg.messageId ||
                 m.id === msg.tempId ||
-                (m.content === (msg.content || msg.text || msg.message) &&
+                (m.tempId &&
+                  m.content === (msg.content || msg.text || msg.message) &&
                   Date.now() - new Date(m.created_at || 0).getTime() < 15000))
           );
           if (tempIdx !== -1) {
@@ -368,7 +373,10 @@ export default function MobileChat() {
             updated[tempIdx] = {
               ...updated[tempIdx],
               ...msg,
-              id: msg.id || updated[tempIdx].id,
+              id: incomingId || updated[tempIdx].id,
+              tempId: undefined,
+              status: 'sent',
+              _retryPayload: undefined,
               userId: msg.user_id || msg.userId || updated[tempIdx].userId,
               user_id: msg.user_id || msg.userId || updated[tempIdx].user_id,
               isMine: true,
@@ -450,6 +458,11 @@ export default function MobileChat() {
       );
     };
 
+    const handleSocketError = (payload) => {
+      const errText = payload?.error || 'Erro ao processar mensagem no servidor.';
+      showFileError(errText);
+    };
+
     socket.on('receive_message', handleNewMessage);
     socket.on('chat_message', handleNewMessage);
     socket.on('message_deleted', handleDeleteMessage);
@@ -461,6 +474,8 @@ export default function MobileChat() {
     socket.on('roomPresenceUpdated', handlePresenceUpdated);
     socket.on('online_users_list', handleOnlineUsersList);
     socket.on('user_presence_changed', handleUserPresenceChanged);
+    socket.on('rate_limit_error', handleSocketError);
+    socket.on('message_error', handleSocketError);
 
     return () => {
       socket.off('connect', emitJoin);
@@ -477,6 +492,8 @@ export default function MobileChat() {
       socket.off('roomPresenceUpdated', handlePresenceUpdated);
       socket.off('online_users_list', handleOnlineUsersList);
       socket.off('user_presence_changed', handleUserPresenceChanged);
+      socket.off('rate_limit_error', handleSocketError);
+      socket.off('message_error', handleSocketError);
     };
   }, [currentRoomId, currentUserId, displayName, myId, myName, myUsername, myEmail]);
 
@@ -708,6 +725,11 @@ export default function MobileChat() {
 
     const contentText = inputText.trim();
 
+    if (contentText.length > 1000) {
+      showFileError('A mensagem excede o limite máximo de 1.000 caracteres.');
+      return;
+    }
+
     if (editingMessage) {
       const editId = editingMessage.id;
       setMessages((prev) =>
@@ -747,8 +769,26 @@ export default function MobileChat() {
       extension: selectedAttachment.extension
     } : null;
 
+    const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const retryPayload = {
+      content: contentText,
+      imageUrl: imageToSend,
+      videoUrl: videoToSend,
+      file: fileToSend,
+      replyTo: replyingTo
+        ? {
+            id: replyingTo.id,
+            sender: replyingTo.sender,
+            text: replyingTo.content || replyingTo.text || ''
+          }
+        : null
+    };
+
     const tempMsg = {
-      id: String(Date.now()),
+      id: tempId,
+      tempId,
+      status: 'sending',
+      _retryPayload: retryPayload,
       room: String(currentRoomId),
       roomId: currentRoomId,
       userId: currentUserId,
@@ -769,13 +809,7 @@ export default function MobileChat() {
       image: imageToSend,
       video: videoToSend,
       file: fileToSend,
-      replyTo: replyingTo
-        ? {
-            id: replyingTo.id,
-            sender: replyingTo.sender,
-            text: replyingTo.content || replyingTo.text || ''
-          }
-        : null,
+      replyTo: retryPayload.replyTo,
       reactions: {},
       time: formatTimeInTz(new Date()),
       timestamp: new Date().toISOString(),
@@ -792,22 +826,56 @@ export default function MobileChat() {
     handleClearAttachment();
     setReplyingTo(null);
 
-    socket.emit('send_message', tempMsg);
+    await dispatchRoomMessage(tempId, retryPayload);
+  };
 
+  const dispatchRoomMessage = async (tempId, payload) => {
     try {
-      await apiRequest(`/rooms/${currentRoomId}/messages`, {
+      const saved = await apiRequest(`/rooms/${currentRoomId}/messages`, {
         method: 'POST',
         body: JSON.stringify({
-          content: contentText,
-          imageUrl: imageToSend,
-          videoUrl: videoToSend,
-          file: fileToSend,
-          replyTo: tempMsg.replyTo
+          ...payload,
+          tempId
         })
       });
+      const realId = saved?.id || saved?.messageId;
+      setMessages((prev) => {
+        const alreadySynced = realId && prev.some((m) => m.id === realId && m.tempId !== tempId);
+        if (alreadySynced) {
+          return prev.filter((m) => m.tempId !== tempId);
+        }
+        return prev.map((m) =>
+          m.tempId === tempId || m.id === tempId
+            ? {
+                ...m,
+                id: realId || m.id,
+                tempId: undefined,
+                status: 'sent',
+                _retryPayload: undefined
+              }
+            : m
+        );
+      });
     } catch (err) {
-      console.warn('Falha ao persistir mensagem na API:', err.message);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.tempId === tempId || m.id === tempId
+            ? { ...m, status: 'failed' }
+            : m
+        )
+      );
+      showFileError(err?.message || 'Falha ao enviar mensagem.');
     }
+  };
+
+  const handleRetryMessage = async (msg) => {
+    if (!msg?.tempId || !msg?._retryPayload) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.tempId === msg.tempId ? { ...m, status: 'sending' } : m
+      )
+    );
+    await dispatchRoomMessage(msg.tempId, msg._retryPayload);
   };
 
   const handleReact = (emoji, msg) => {
@@ -1227,9 +1295,31 @@ export default function MobileChat() {
                           {formatMessageTime(msg.time, msg.created_at || msg.timestamp)}
                         </span>
                         {msg.isEdited && <span className="text-[9px] opacity-80 italic">(editada)</span>}
-                        <CheckCheck className="w-3.5 h-3.5 text-white stroke-[2.5]" />
+                        {msg.status === 'sending' ? (
+                          <Clock className="w-3 h-3 text-sky-100/80 animate-pulse" />
+                        ) : msg.status === 'failed' ? (
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-200" />
+                        ) : (
+                          <CheckCheck className="w-3.5 h-3.5 text-white stroke-[2.5]" />
+                        )}
                       </div>
                     </div>
+
+                    {msg.status === 'failed' && (
+                      <div className="flex items-center gap-2 mt-1 mr-1">
+                        <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          Falha ao enviar
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRetryMessage(msg)}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-600 dark:text-rose-300 active:scale-95 transition-transform cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Tentar novamente</span>
+                        </button>
+                      </div>
+                    )}
 
                     {reactionEntries.length > 0 && (
                       <div className="flex items-center gap-1 mt-1 mr-1">
@@ -1581,6 +1671,20 @@ export default function MobileChat() {
           }}
         />
 
+        {inputText.length >= 800 && (
+          <div className="flex justify-end px-2 mb-1">
+            <span
+              className={`text-[11px] font-semibold tabular-nums ${
+                inputText.length > 1000
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            >
+              {inputText.length}/1000
+            </span>
+          </div>
+        )}
+
         <form onSubmit={handleSendMessage} className="flex items-center gap-2 w-full">
           <button
             type="button"
@@ -1602,7 +1706,7 @@ export default function MobileChat() {
 
           <button
             type="submit"
-            disabled={!inputText.trim() && !imagePreview && !selectedAttachment}
+            disabled={(!inputText.trim() && !imagePreview && !selectedAttachment) || inputText.trim().length > 1000}
             className="skeuo-btn-primary !w-11 !h-11 min-h-[44px] !p-0 rounded-full inline-flex items-center justify-center text-white disabled:opacity-50 disabled:pointer-events-none active:scale-95 transition-transform shadow-md cursor-pointer shrink-0"
             aria-label="Enviar mensagem"
           >
