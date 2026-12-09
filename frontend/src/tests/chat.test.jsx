@@ -96,7 +96,7 @@ describe('Chat Component Integration Tests', () => {
       expect(screen.getByRole('button', { name: 'Entrar na Sala' })).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Você está prestes a entrar nesta sala de bate-papo. Deseja continuar?')).toBeInTheDocument();
+    expect(screen.getByText('Sala mockada')).toBeInTheDocument();
   });
 
   it('3. Envia uma mensagem e atualiza UI (Criptografada e via Socket)', async () => {

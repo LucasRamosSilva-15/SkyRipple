@@ -146,7 +146,7 @@ const CreateRoomModal = ({
     );
 };
 
-const RoomRow = ({ room, isFavorite, onToggleFavorite, onJoinRoom }) => (
+const RoomRow = ({ room, isFavorite, onToggleFavorite, onJoinRoom, isJoining }) => (
     <tr className="transition-colors hover:bg-sky-50/40 dark:hover:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800/50">
         <td className="px-6 py-4 align-middle">
             <div className="flex items-center gap-4">
@@ -226,9 +226,10 @@ const RoomRow = ({ room, isFavorite, onToggleFavorite, onJoinRoom }) => (
                         <button
                             type="button"
                             onClick={() => onJoinRoom(room.roomParam)}
-                            className="btn-secondary-glossy px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                            disabled={Boolean(isJoining)}
+                            className="btn-secondary-glossy px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                            Entrar
+                            {isJoining ? 'Entrando...' : 'Entrar'}
                         </button>
                     )
                 )}
@@ -241,6 +242,7 @@ const Rooms = () => {
     const navigate = useNavigate();
 
     const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+    const [joiningRoomId, setJoiningRoomId] = useState(null);
     const [roomsLoading, setRoomsLoading] = useState(true);
     const [roomsError, setRoomsError] = useState("");
     const [customRooms, setCustomRooms] = useState([]);
@@ -295,12 +297,24 @@ const Rooms = () => {
     };
 
     const handleJoinRoom = async (roomId) => {
+        if (!roomId || joiningRoomId) return;
+        setJoiningRoomId(roomId);
+        setRoomsError("");
         try {
             await apiRequest(`/rooms/${roomId}/join`, { method: 'POST' });
+            try {
+                const joinedRooms = JSON.parse(localStorage.getItem('chat_joinedRooms') || '[]');
+                if (!joinedRooms.includes(roomId)) {
+                    joinedRooms.push(roomId);
+                    localStorage.setItem('chat_joinedRooms', JSON.stringify(joinedRooms));
+                }
+            } catch {}
             navigate(`/chat?room=${roomId}`);
         } catch (error) {
             console.error("Erro ao entrar na sala:", error);
-            alert("Não foi possível entrar na sala: " + (error.message || "Erro desconhecido"));
+            setRoomsError("Não foi possível entrar na sala: " + (error.message || "Erro desconhecido"));
+        } finally {
+            setJoiningRoomId(null);
         }
     };
 
@@ -588,6 +602,7 @@ const Rooms = () => {
                                         isFavorite={favorites.includes(room.roomParam)}
                                         onToggleFavorite={toggleFavorite}
                                         onJoinRoom={handleJoinRoom}
+                                        isJoining={joiningRoomId === room.roomParam}
                                     />
                                 ))}
 

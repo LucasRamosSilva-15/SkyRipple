@@ -553,8 +553,31 @@ const Chat = () => {
 
     const [currentRoom, setCurrentRoom] = useState(null);
     const [roomLoading, setRoomLoading] = useState(true);
+    const [roomNotFound, setRoomNotFound] = useState(false);
+    const [isJoiningRoom, setIsJoiningRoom] = useState(false);
+    const [joinError, setJoinError] = useState("");
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
     const [isMobileMembersOpen, setIsMobileMembersOpen] = useState(false);
+
+    const addRoomToJoined = (targetRoom) => {
+        if (!targetRoom) return;
+        try {
+            const joinedRooms = JSON.parse(localStorage.getItem('chat_joinedRooms') || '[]');
+            if (!joinedRooms.includes(targetRoom)) {
+                joinedRooms.push(targetRoom);
+                localStorage.setItem('chat_joinedRooms', JSON.stringify(joinedRooms));
+            }
+        } catch {}
+    };
+
+    const removeRoomFromJoined = (targetRoom) => {
+        if (!targetRoom) return;
+        try {
+            const joinedRooms = JSON.parse(localStorage.getItem('chat_joinedRooms') || '[]');
+            const filtered = joinedRooms.filter((r) => r !== targetRoom);
+            localStorage.setItem('chat_joinedRooms', JSON.stringify(filtered));
+        } catch {}
+    };
 
     const [hasJoined, setHasJoined] = useState(() => {
         try {
@@ -873,33 +896,89 @@ const Chat = () => {
     };
 
     const currentRoomRef = useRef(null);
+    const messagesRef = useRef([]);
+    messagesRef.current = messages;
 
-
+    const handleConfirmJoinRoom = async () => {
+        if (!room || isJoiningRoom) return;
+        setIsJoiningRoom(true);
+        setJoinError("");
+        try {
+            await apiRequest(`/rooms/${room}/join`, { method: 'POST' });
+            addRoomToJoined(room);
+            setHasJoined(true);
+        } catch (err) {
+            setJoinError(err.message || "Não foi possível entrar na sala.");
+        } finally {
+            setIsJoiningRoom(false);
+        }
+    };
 
     useEffect(() => {
+        setRoomNotFound(false);
+        setRoomFullError(false);
+    }, [room]);
+
+    useEffect(() => {
+        if (!room) {
+            setRoomLoading(false);
+            return undefined;
+        }
+
+        let cancelled = false;
+        const controller = new AbortController();
+        currentRoomRef.current = room;
+
         const loadRoomAndMessages = async () => {
             setRoomLoading(true);
             let roomDisplayName = room;
 
             try {
-                const roomData = await apiRequest(`/rooms/${room}`);
+                const roomData = await apiRequest(`/rooms/${room}`, { signal: controller.signal });
+                if (cancelled || currentRoomRef.current !== room) return;
                 setCurrentRoom(roomData);
                 roomDisplayName = roomData?.name || room;
+                if (roomData?.is_member === true && !hasJoined) {
+                    addRoomToJoined(room);
+                    setHasJoined(true);
+                }
             } catch (err) {
+                if (cancelled || err?.name === 'AbortError') return;
+                const status = err?.status || err?.response?.status;
+                const is404 = status === 404 || String(err?.message || '').toLowerCase().includes('não encontrada');
+                if (is404) {
+                    setRoomNotFound(true);
+                    setCurrentRoom(null);
+                    setRoomLoading(false);
+                    return;
+                }
                 console.error("Erro ao carregar detalhes da sala:", err);
                 setCurrentRoom({ name: room });
             }
 
-            try {
-                const membersData = await apiRequest(`/rooms/${room}/members`);
-                const safeMembers = Array.isArray(membersData) ? membersData : (membersData?.members || []);
-                setRoomMembers(safeMembers);
-            } catch (err) {
-                console.error("Erro ao carregar membros da sala:", err);
+            if (!hasJoined) {
+                if (!cancelled) {
+                    setMessages([]);
+                    setRoomMembers([]);
+                    setRoomLoading(false);
+                }
+                return;
             }
 
             try {
-                const apiMessages = await apiRequest(`/rooms/${room}/messages?limit=${HISTORY_PAGE_SIZE}`);
+                const membersData = await apiRequest(`/rooms/${room}/members`, { signal: controller.signal });
+                if (cancelled || currentRoomRef.current !== room) return;
+                const safeMembers = Array.isArray(membersData) ? membersData : (membersData?.members || []);
+                setRoomMembers(safeMembers);
+            } catch (err) {
+                if (!cancelled && err?.name !== 'AbortError') {
+                    console.error("Erro ao carregar membros da sala:", err);
+                }
+            }
+
+            try {
+                const apiMessages = await apiRequest(`/rooms/${room}/messages?limit=${HISTORY_PAGE_SIZE}`, { signal: controller.signal });
+                if (cancelled || currentRoomRef.current !== room) return;
                 const page = parseHistoryResponse(apiMessages);
                 const mappedMessages = page.items.map(msg => mapApiMessage(msg, currentUserId));
                 setHasMore(page.hasMore);
@@ -913,6 +992,14 @@ const Chat = () => {
                     setMessages([{ messageId: "system-welcome", text: `Bem-vindo à sala ${roomDisplayName}!`, sender: "Sistema", isMe: false, time: new Date().toISOString() }]);
                 }
             } catch (error) {
+                if (cancelled || error?.name === 'AbortError') return;
+                const status = error?.status || error?.response?.status;
+                if (status === 403) {
+                    removeRoomFromJoined(room);
+                    setHasJoined(false);
+                    setRoomFullError(error.message || "Sem permissão para acessar esta sala.");
+                    return;
+                }
                 console.error("Erro ao carregar mensagens da API:", error);
                 const savedMessages = localStorage.getItem(`chat_messages_${room}`);
                 if (savedMessages) {
@@ -926,13 +1013,19 @@ const Chat = () => {
                     setMessages([{ messageId: "system-error", text: "Não foi possível carregar as mensagens agora.", sender: "Sistema", isMe: false, time: new Date().toISOString() }]);
                 }
             } finally {
-                setRoomLoading(false);
+                if (!cancelled && currentRoomRef.current === room) {
+                    setRoomLoading(false);
+                }
             }
         };
 
         loadRoomAndMessages();
-        currentRoomRef.current = room;
-    }, [room, currentUserId]);
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [room, currentUserId, hasJoined]);
 
     useEffect(() => {
         if (currentRoomRef.current === room && messages.length > 0) {
@@ -946,6 +1039,10 @@ const Chat = () => {
     }, [messages, room]);
 
     useEffect(() => {
+        if (!room || !hasJoined || roomNotFound) {
+            return undefined;
+        }
+
         let userId = localStorage.getItem('chat_uniqueUserId');
         if (!userId) {
             userId = currentUserId;
@@ -954,26 +1051,62 @@ const Chat = () => {
         const storedName = localStorage.getItem('chat_displayName');
         const userName = (storedName && storedName !== 'null') ? storedName : 'Usuário';
 
-        socket.emit("joinRoom", {
-            roomId: room,
-            user: { id: userId, name: userName }
-        });
+        const emitJoinRoom = () => {
+            socket.emit("joinRoom", {
+                roomId: room,
+                user: { id: userId, name: userName }
+            });
+        };
 
-        socket.on("roomPresenceUpdated", (data) => {
+        emitJoinRoom();
+
+        const handleConnect = () => {
+            emitJoinRoom();
+            const currentList = messagesRef.current || [];
+            const lastReal = [...currentList].reverse().find(
+                (m) => m.time && m.messageId && !String(m.messageId).startsWith('system-')
+            );
+            if (!lastReal?.time) return;
+
+            apiRequest(`/rooms/${room}/messages?since=${encodeURIComponent(lastReal.time)}&limit=50`)
+                .then((resp) => {
+                    if (currentRoomRef.current !== room) return;
+                    const page = parseHistoryResponse(resp);
+                    const delta = page.items.map((m) => mapApiMessage(m, currentUserId));
+                    if (delta.length === 0) return;
+                    setMessages((prev) => {
+                        const existingIds = new Set(prev.map((m) => m.messageId));
+                        const fresh = delta.filter((m) => !existingIds.has(m.messageId));
+                        if (fresh.length === 0) return prev;
+                        return [...prev.filter((m) => m.messageId !== 'system-welcome'), ...fresh];
+                    });
+                })
+                .catch(() => {});
+        };
+
+        const handleRoomPresenceUpdated = (data) => {
             if (data.roomId === room) {
                 setOnlinePresence({ users: data.onlineUsers, count: data.onlineCount });
             }
-        });
+        };
 
-        socket.on("room_full_error", (err) => {
+        const handleRoomFullError = (err) => {
             setRoomFullError(err.message);
-        });
+        };
 
-        socket.on("receive_private_invite", (data) => {
+        const handleRoomError = (err) => {
+            if (!err?.roomId || err.roomId === room) {
+                removeRoomFromJoined(room);
+                setHasJoined(false);
+                setRoomFullError(err?.error || "Sem permissão para acessar esta sala.");
+            }
+        };
+
+        const handleReceivePrivateInvite = (data) => {
             setPrivateInvite(data);
-        });
+        };
 
-        socket.on("message_deleted", (data) => {
+        const handleMessageDeleted = (data) => {
             setMessages(prev => {
                 const updated = prev.filter(m => m.messageId !== data.messageId);
                 try {
@@ -982,9 +1115,9 @@ const Chat = () => {
                 } catch (e) { }
                 return updated;
             });
-        });
+        };
 
-        socket.on("message_edited", (data) => {
+        const handleMessageEdited = (data) => {
             setMessages(prev => {
                 const updated = prev.map(m => {
                     if (m.messageId === data.messageId) {
@@ -1015,9 +1148,9 @@ const Chat = () => {
                 } catch (e) { }
                 return updated;
             });
-        });
+        };
 
-        socket.on("like_toggled", (data) => {
+        const handleLikeToggled = (data) => {
             setMessages(prev => {
                 const updated = prev.map(m => {
                     if (m.messageId === data.messageId) {
@@ -1034,9 +1167,9 @@ const Chat = () => {
                 } catch (e) { }
                 return updated;
             });
-        });
+        };
 
-        socket.on("receive_message", (data) => {
+        const handleReceiveMessage = (data) => {
             let shouldPlaySound = false;
             setMessages((list) => {
                 if (list.some(m => m.messageId === data.id)) return list;
@@ -1077,11 +1210,9 @@ const Chat = () => {
             if (shouldPlaySound) {
                 playMessageReceivedSound();
             }
-        });
+        };
 
-
-
-        socket.on("message_read", (data) => {
+        const handleMessageRead = (data) => {
             setMessages((list) => list.map(msg => {
                 if (msg.messageId === data.messageId) {
                     const readBy = msg.readBy || [];
@@ -1091,36 +1222,37 @@ const Chat = () => {
                 }
                 return msg;
             }));
-        });
+        };
 
-        socket.on("message_error", (data) => {
-            alert(`Erro no Chat: ${data.error}`);
-        });
+        const handleMessageError = (data) => {
+            console.warn('Erro no Chat:', data?.error);
+        };
 
-        socket.on("rate_limit_error", (data) => {
-            alert(`Aviso: ${data.error}`);
-        });
+        const handleRateLimitError = (data) => {
+            console.warn('Rate limit:', data?.error);
+        };
 
-        socket.on("kicked_from_room", (data) => {
+        const handleKickedFromRoom = (data) => {
             if (data?.roomId === room) {
-                alert(data.reason || "Você foi expulso desta sala.");
-                navigate('/rooms');
+                removeRoomFromJoined(room);
+                setHasJoined(false);
+                setRoomFullError(data.reason || "Você foi expulso desta sala.");
             }
-        });
+        };
 
-        socket.on("room_updated", (data) => {
+        const handleRoomUpdated = (data) => {
             if (data && (data.id === room || data.id === currentRoom?.id)) {
                 setCurrentRoom(prev => ({ ...prev, ...data }));
             }
-        });
+        };
 
-        socket.on("ownership_transferred", (data) => {
+        const handleOwnershipTransferred = (data) => {
             if (data?.roomId === room) {
                 setCurrentRoom(prev => ({ ...prev, created_by: data.newOwnerId, owner_id: data.newOwnerId }));
             }
-        });
+        };
 
-        socket.on("member_role_updated", (data) => {
+        const handleMemberRoleUpdated = (data) => {
             if (data?.roomId === room) {
                 setRoomMembers(prev => prev.map(m => {
                     const mid = m.id || m.user_id;
@@ -1128,32 +1260,53 @@ const Chat = () => {
                     return m;
                 }));
             }
-        });
+        };
 
-        socket.on("member_kicked", (data) => {
+        const handleMemberKicked = (data) => {
             if (data?.roomId === room) {
                 setRoomMembers(prev => prev.filter(m => (m.id !== data.userId && m.user_id !== data.userId)));
             }
-        });
+        };
+
+        socket.on("connect", handleConnect);
+        socket.on("roomPresenceUpdated", handleRoomPresenceUpdated);
+        socket.on("room_full_error", handleRoomFullError);
+        socket.on("room_error", handleRoomError);
+        socket.on("receive_private_invite", handleReceivePrivateInvite);
+        socket.on("message_deleted", handleMessageDeleted);
+        socket.on("message_edited", handleMessageEdited);
+        socket.on("like_toggled", handleLikeToggled);
+        socket.on("receive_message", handleReceiveMessage);
+        socket.on("message_read", handleMessageRead);
+        socket.on("message_error", handleMessageError);
+        socket.on("rate_limit_error", handleRateLimitError);
+        socket.on("kicked_from_room", handleKickedFromRoom);
+        socket.on("room_updated", handleRoomUpdated);
+        socket.on("ownership_transferred", handleOwnershipTransferred);
+        socket.on("member_role_updated", handleMemberRoleUpdated);
+        socket.on("member_kicked", handleMemberKicked);
 
         return () => {
             socket.emit("leaveRoom", { roomId: room, userId: localStorage.getItem('chat_uniqueUserId') || currentUserId });
-            socket.off("roomPresenceUpdated");
-            socket.off("receive_message");
-            socket.off("message_read");
-            socket.off("message_error");
-            socket.off("rate_limit_error");
-            socket.off("room_full_error");
-            socket.off("message_deleted");
-            socket.off("message_edited");
-            socket.off("like_toggled");
-            socket.off("kicked_from_room");
-            socket.off("room_updated");
-            socket.off("ownership_transferred");
-            socket.off("member_role_updated");
-            socket.off("member_kicked");
+            socket.off("connect", handleConnect);
+            socket.off("roomPresenceUpdated", handleRoomPresenceUpdated);
+            socket.off("room_full_error", handleRoomFullError);
+            socket.off("room_error", handleRoomError);
+            socket.off("receive_private_invite", handleReceivePrivateInvite);
+            socket.off("message_deleted", handleMessageDeleted);
+            socket.off("message_edited", handleMessageEdited);
+            socket.off("like_toggled", handleLikeToggled);
+            socket.off("receive_message", handleReceiveMessage);
+            socket.off("message_read", handleMessageRead);
+            socket.off("message_error", handleMessageError);
+            socket.off("rate_limit_error", handleRateLimitError);
+            socket.off("kicked_from_room", handleKickedFromRoom);
+            socket.off("room_updated", handleRoomUpdated);
+            socket.off("ownership_transferred", handleOwnershipTransferred);
+            socket.off("member_role_updated", handleMemberRoleUpdated);
+            socket.off("member_kicked", handleMemberKicked);
         };
-    }, [room, currentUserId]);
+    }, [room, currentUserId, hasJoined, roomNotFound]);
 
     useEffect(() => {
         if (skipAutoScrollRef.current) {
@@ -1348,6 +1501,25 @@ const Chat = () => {
         );
     }
 
+    if (roomNotFound) {
+        return (
+            <main className="reveal flex-grow flex items-center justify-center px-6">
+                <div className="skeuo-panel animate-fade-in-up p-10 max-w-[400px] w-full text-center">
+                    <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center text-[36px] shadow-[inset_0_2px_4px_0_rgba(0,0,0,0.05)] bg-amber-50 text-amber-500 border border-amber-100 dark:bg-amber-500/10 dark:border-amber-500/20">
+                        <FaSignOutAlt />
+                    </div>
+                    <h1 className="hero-title text-[#1d1d1f] dark:text-[#f8fafc] text-[28px] font-semibold mb-2">
+                        Sala não encontrada
+                    </h1>
+                    <p className="text-[#86868b] dark:text-slate-400 leading-relaxed text-[15px] mb-8">
+                        Esta sala pode ter sido excluída ou o endereço informado não existe.
+                    </p>
+                    <button onClick={() => navigate('/rooms')} className="skeuo-btn w-full py-3 text-[15px]">Voltar para Salas</button>
+                </div>
+            </main>
+        );
+    }
+
     if (roomFullError) {
         return (
             <main className="reveal flex-grow flex items-center justify-center px-6">
@@ -1358,7 +1530,7 @@ const Chat = () => {
                     <h1 className="hero-title text-[#1d1d1f] dark:text-[#f8fafc] text-[28px] font-semibold mb-2">
                         Acesso Negado
                     </h1>
-                    <p className="text-[#86868b] dark:text-slate-400 leading-relaxed text-[15px] mb-8">
+                    <p role="alert" className="text-[#86868b] dark:text-slate-400 leading-relaxed text-[15px] mb-8">
                         {roomFullError}
                     </p>
                     <button onClick={() => navigate('/rooms')} className="skeuo-btn w-full py-3 text-[15px]">Voltar para Salas</button>
@@ -1376,26 +1548,26 @@ const Chat = () => {
                     </div>
 
                     <h1 className="hero-title text-[#1d1d1f] dark:text-[#f8fafc] text-[28px] font-semibold mb-2">
-                        Entrar na Sala
+                        {currentRoom?.name || 'Entrar na Sala'}
                     </h1>
 
-                    <p className="text-[#86868b] dark:text-slate-400 tracking-tight leading-snug text-[15px] mb-8">
-                        Você está prestes a entrar nesta sala de bate-papo. Deseja continuar?
+                    <p className="text-[#86868b] dark:text-slate-400 tracking-tight leading-snug text-[15px] mb-6">
+                        {currentRoom?.description || 'Você está prestes a entrar nesta sala de bate-papo. Deseja continuar?'}
                     </p>
+
+                    {joinError && (
+                        <div role="alert" className="mb-4 p-2.5 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+                            {joinError}
+                        </div>
+                    )}
 
                     <div className="flex flex-col gap-3">
                         <button
-                            onClick={() => {
-                                const joinedRooms = JSON.parse(localStorage.getItem('chat_joinedRooms') || '[]');
-                                if (!joinedRooms.includes(room)) {
-                                    joinedRooms.push(room);
-                                    localStorage.setItem('chat_joinedRooms', JSON.stringify(joinedRooms));
-                                }
-                                setHasJoined(true);
-                            }}
-                            className="skeuo-btn font-medium w-full py-3 text-[15px]"
+                            onClick={handleConfirmJoinRoom}
+                            disabled={isJoiningRoom}
+                            className="skeuo-btn font-medium w-full py-3 text-[15px] disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                            Entrar na Sala
+                            {isJoiningRoom ? 'Entrando...' : 'Entrar na Sala'}
                         </button>
 
                         <button
