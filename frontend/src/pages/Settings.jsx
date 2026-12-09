@@ -14,18 +14,25 @@ import {
 import { Sun, Moon, Check } from 'lucide-react';
 import UserAvatar from '../components/UserAvatar';
 import { useNotifications } from '../context/NotificationContext';
+import { useChatSettings } from '../context/ChatSettingsContext';
 
 const Settings = () => {
     const {
         notifications,
         unreadCount,
-        soundEnabled,
-        setSoundEnabled,
         toastsEnabled,
         setToastsEnabled,
         simulateNotification,
         clearAll
     } = useNotifications();
+    const {
+        enterToSend,
+        setEnterToSend,
+        soundEnabled,
+        setSoundEnabled,
+        showTimestamps,
+        setShowTimestamps
+    } = useChatSettings();
     const [activeTab, setActiveTab] = useState('Appearance');
 
     const [colorMode, setColorMode] = useState(localStorage.getItem('chat_colorMode') || 'light');
@@ -370,12 +377,51 @@ const Settings = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => setSoundEnabled(!soundEnabled)}
+                                                aria-label="Sons de Notificação"
                                                 className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
                                                     soundEnabled ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
                                                 }`}
                                             >
                                                 <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
                                                     soundEnabled ? 'translate-x-5' : 'translate-x-0'
+                                                }`}></div>
+                                            </button>
+                                        </div>
+
+                                        <div className="flex items-center justify-between border-t border-slate-200/70 dark:border-white/5 pt-3">
+                                            <div>
+                                                <span className="text-sm font-semibold admin-table-text block">Enter envia mensagens</span>
+                                                <span className="text-[11px] text-slate-500 dark:text-slate-400">Quando desativado, Enter quebra linha e Ctrl+Enter envia.</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEnterToSend(!enterToSend)}
+                                                aria-label="Enter envia mensagens"
+                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
+                                                    enterToSend ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
+                                                }`}
+                                            >
+                                                <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                                    enterToSend ? 'translate-x-5' : 'translate-x-0'
+                                                }`}></div>
+                                            </button>
+                                        </div>
+
+                                        <div className="flex items-center justify-between border-t border-slate-200/70 dark:border-white/5 pt-3">
+                                            <div>
+                                                <span className="text-sm font-semibold admin-table-text block">Exibir horários nas mensagens</span>
+                                                <span className="text-[11px] text-slate-500 dark:text-slate-400">Mostrar ou ocultar a hora em cada balão de mensagem.</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowTimestamps(!showTimestamps)}
+                                                aria-label="Exibir horários nas mensagens"
+                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
+                                                    showTimestamps ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
+                                                }`}
+                                            >
+                                                <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                                    showTimestamps ? 'translate-x-5' : 'translate-x-0'
                                                 }`}></div>
                                             </button>
                                         </div>

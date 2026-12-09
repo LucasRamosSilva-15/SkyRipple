@@ -1,53 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { FaCog } from 'react-icons/fa';
+import { useChatSettings } from '../context/ChatSettingsContext';
 
 const ChatQuickSettings = () => {
-    const [enterToSend, setEnterToSend] = useState(() => {
-        const saved = localStorage.getItem('chat_enterToSend');
-        return saved !== null ? saved === 'true' : true;
-    });
-
-    const [soundEnabled, setSoundEnabled] = useState(() => {
-        const saved = localStorage.getItem('chat_soundEnabled');
-        return saved !== null ? saved === 'true' : true;
-    });
-
-    const [showTimestamps, setShowTimestamps] = useState(() => {
-        const saved = localStorage.getItem('chat_showTimestamps');
-        return saved !== null ? saved === 'true' : true;
-    });
-
-    useEffect(() => {
-        const syncSettings = () => {
-            const savedEnter = localStorage.getItem('chat_enterToSend');
-            const savedSound = localStorage.getItem('chat_soundEnabled');
-            const savedTime = localStorage.getItem('chat_showTimestamps');
-            if (savedEnter !== null) setEnterToSend(savedEnter === 'true');
-            if (savedSound !== null) setSoundEnabled(savedSound === 'true');
-            if (savedTime !== null) setShowTimestamps(savedTime === 'true');
-        };
-
-        window.addEventListener('chatSettingsUpdated', syncSettings);
-        return () => window.removeEventListener('chatSettingsUpdated', syncSettings);
-    }, []);
-
-    const toggleSetting = (key) => {
-        if (key === 'enterToSend') {
-            const next = !enterToSend;
-            setEnterToSend(next);
-            localStorage.setItem('chat_enterToSend', String(next));
-        } else if (key === 'soundEnabled') {
-            const next = !soundEnabled;
-            setSoundEnabled(next);
-            localStorage.setItem('chat_soundEnabled', String(next));
-        } else if (key === 'showTimestamps') {
-            const next = !showTimestamps;
-            setShowTimestamps(next);
-            localStorage.setItem('chat_showTimestamps', String(next));
-        }
-        window.dispatchEvent(new Event('chatSettingsUpdated'));
-    };
+    const { enterToSend, soundEnabled, showTimestamps, toggleSetting } = useChatSettings();
 
     return (
         <div className="pt-2">

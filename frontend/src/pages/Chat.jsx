@@ -12,6 +12,8 @@ import SkeuoLoading from '../components/SkeuoLoading';
 import AttachmentView from '../components/AttachmentView';
 import AttachmentComposer from '../components/AttachmentComposer';
 import { normalizeAttachment } from '../utils/attachments';
+import { useChatSettings } from '../context/ChatSettingsContext';
+import { playMessageSentSound, playMessageReceivedSound } from '../utils/sound';
 const SECRET_KEY = "WebChat_E2EE_Secret_Key_Minix";
 const MAX_MESSAGE_LENGTH = 1000;
 
@@ -46,7 +48,7 @@ const formatMessageTime = (timeStr) => {
     return timeStr;
 };
 
-const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onDeleteMessage, onEditClick, onToggleLike, currentUserId, mockRoles, onReportClick, searchTerm, isCurrentSearch, innerRef, openMenuId, setOpenMenuId, bubbleFormat = 'grande', visualStyle, roomMembers, currentUserRole }) => {
+const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onDeleteMessage, onEditClick, onToggleLike, currentUserId, mockRoles, onReportClick, searchTerm, isCurrentSearch, innerRef, openMenuId, setOpenMenuId, bubbleFormat = 'grande', visualStyle, roomMembers, currentUserRole, showTimestamps = true }) => {
     const msgTime = formatMessageTime(msg.time);
 
     const senderName =
@@ -179,7 +181,8 @@ const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onD
                                     <FaShieldAlt size={8} /> MOD
                                 </span>
                             )}
-                            <span>{msgTime} {msg.isEdited && "(editada)"}</span>
+                            {showTimestamps && <span>{msgTime}</span>}
+                            {msg.isEdited && <span>(editada)</span>}
                             <span className="text-sky-500 dark:text-sky-400 font-bold">✓✓</span>
                         </div>
                     </div>
@@ -270,7 +273,7 @@ const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onD
                                     <FaShieldAlt size={8} /> MOD
                                 </span>
                             )}
-                            {msgTime} {msg.isEdited && "(editada)"} <span className="text-[10px] ml-0.5 text-sky-500">✓✓</span>
+                            {showTimestamps && <span>{msgTime}</span>} {msg.isEdited && <span>(editada)</span>} <span className="text-[10px] ml-0.5 text-sky-500">✓✓</span>
                         </span>
                     </div>
                 </div>
@@ -365,7 +368,9 @@ const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onD
                         </div>
 
                         <div className="flex items-center gap-2 mt-1 ml-3 text-[10px] text-slate-400 dark:text-slate-500">
-                            <span>{msgTime} {msg.isEdited && "(editada)"}</span>
+                            {(showTimestamps || msg.isEdited) && (
+                                <span>{showTimestamps ? msgTime : ''} {msg.isEdited && "(editada)"}</span>
+                            )}
                             <button
                                 onClick={() => onToggleLike(msg.messageId)}
                                 className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full cursor-pointer transition-all border ${(msg.likes && msg.likes.includes(currentUserId))
@@ -460,7 +465,9 @@ const MessageBubble = ({ msg, onAvatarClick, onImageClick, onToggleFavorite, onD
                     {msg.text && <p className="break-words whitespace-pre-wrap text-[#1d1d1f] dark:text-[#f8fafc] text-[13px] leading-[1.25]">{msg.text}</p>}
                 </div>
                 <div className="flex items-center gap-2 mt-0.5 px-1 w-full justify-start ml-1">
-                    <span className="text-[10px] font-medium flex items-center gap-1.5 text-[#86868b] dark:text-slate-400">{msgTime} {msg.isEdited && "(editada)"}</span>
+                    {(showTimestamps || msg.isEdited) && (
+                        <span className="text-[10px] font-medium flex items-center gap-1.5 text-[#86868b] dark:text-slate-400">{showTimestamps ? msgTime : ''} {msg.isEdited && "(editada)"}</span>
+                    )}
                     <button
                         onClick={() => onToggleLike(msg.messageId)}
                         className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full cursor-pointer transition-all border ${(msg.likes && msg.likes.includes(currentUserId))
@@ -538,6 +545,7 @@ const parseHistoryResponse = (data) => {
 const isSystemPlaceholder = (msg) => msg.messageId === 'system-welcome' || msg.messageId === 'system-error';
 
 const Chat = () => {
+    const { enterToSend, showTimestamps } = useChatSettings();
     const location = useLocation();
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
@@ -1029,8 +1037,12 @@ const Chat = () => {
         });
 
         socket.on("receive_message", (data) => {
+            let shouldPlaySound = false;
             setMessages((list) => {
                 if (list.some(m => m.messageId === data.id)) return list;
+                if (data.user_id && data.user_id !== currentUserId) {
+                    shouldPlaySound = true;
+                }
 
                 const senderName =
                     data.sender_name ||
@@ -1062,6 +1074,9 @@ const Chat = () => {
                     likes: []
                 }];
             });
+            if (shouldPlaySound) {
+                playMessageReceivedSound();
+            }
         });
 
 
@@ -1241,7 +1256,7 @@ const Chat = () => {
                     time: new Date().toISOString()
                 };
 
-                await socket.emit("edit_message", editData);
+                socket.emit("edit_message", editData);
                 setMessages((prev) => {
                     const updated = prev.map(m => m.messageId === editingMessageId ? { ...m, text: currentMessage, image: imagePreview || m.image, isEdited: true } : m);
                     try { localStorage.setItem(`chat_messages_${room}`, JSON.stringify(updated.slice(-50))); } catch (e) { }
@@ -1263,6 +1278,7 @@ const Chat = () => {
                 };
 
                 socket.emit("send_message", messageData);
+                playMessageSentSound();
 
                 setCurrentMessage("");
                 setImagePreview(null);
@@ -1690,6 +1706,7 @@ const Chat = () => {
                                         visualStyle={bubbleFormat}
                                         roomMembers={roomMembers.length > 0 ? roomMembers : onlinePresence.users}
                                         currentUserRole={currentUserRole}
+                                        showTimestamps={showTimestamps}
                                     />
                                 </div>
                                 </Fragment>
@@ -1730,18 +1747,28 @@ const Chat = () => {
                                 <AttachmentComposer value={pendingAttachment} onChange={setPendingAttachment} />
                             )}
                             <div className="relative flex-grow flex items-center">
-                                <input
-                                    type="text"
+                                <textarea
+                                    rows={1}
                                     maxLength={MAX_MESSAGE_LENGTH}
-                                    className={`skeuo-input w-full px-4 py-2 flex-grow ${currentMessage.length > 750 ? 'pr-20' : ''}`}
+                                    className={`skeuo-input w-full px-4 py-2 flex-grow resize-none overflow-y-auto leading-snug max-h-[120px] ${currentMessage.length > 750 ? 'pr-20' : ''}`}
                                     placeholder={editingMessageId ? "Editar mensagem..." : "Digite uma mensagem..."}
                                     value={currentMessage}
-                                    onChange={(e) => setCurrentMessage(e.target.value)}
+                                    onChange={(e) => {
+                                        setCurrentMessage(e.target.value);
+                                        e.target.style.height = 'auto';
+                                        e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                                    }}
                                     onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                            const enterToSend = localStorage.getItem('chat_enterToSend') !== 'false';
-                                            if (!enterToSend) {
+                                        if (e.nativeEvent?.isComposing) return;
+                                        if (e.key === 'Enter') {
+                                            if (enterToSend) {
+                                                if (!e.shiftKey) {
+                                                    e.preventDefault();
+                                                    e.currentTarget.form?.requestSubmit();
+                                                }
+                                            } else if (e.ctrlKey || e.metaKey) {
                                                 e.preventDefault();
+                                                e.currentTarget.form?.requestSubmit();
                                             }
                                         }
                                     }}

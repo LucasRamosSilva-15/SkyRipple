@@ -27,6 +27,7 @@ import Directs from './pages/Directs';
 import AuthCallback from './pages/AuthCallback';
 import SetPassword from './pages/SetPassword';
 import { NotificationProvider } from './context/NotificationContext';
+import { ChatSettingsProvider } from './context/ChatSettingsContext';
 import NotificationToastContainer from './components/NotificationToastContainer';
 
 
@@ -150,11 +151,13 @@ function AppContent() {
 
 function App() {
   return (
-    <NotificationProvider>
-      <Router>
-        <AppContent />
-      </Router>
-    </NotificationProvider>
+    <ChatSettingsProvider>
+      <NotificationProvider>
+        <Router>
+          <AppContent />
+        </Router>
+      </NotificationProvider>
+    </ChatSettingsProvider>
   );
 }
 

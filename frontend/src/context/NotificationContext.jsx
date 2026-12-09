@@ -1,46 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { socket } from '../socket';
 import { apiRequest, getAuthToken } from '../services/api';
+import { useChatSettings } from './ChatSettingsContext';
+import { playNotificationChime } from '../utils/sound';
 
 const NotificationContext = createContext();
 
 const STORAGE_KEY = 'chat_notifications';
-const SOUND_KEY = 'chat_notifSound';
 const TOAST_KEY = 'chat_notifToasts';
 
-const playChime = () => {
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(587.33, now);
-        osc1.frequency.exponentialRampToValueAtTime(880, now + 0.10);
-
-        osc2.type = 'triangle';
-        osc2.frequency.setValueAtTime(880, now + 0.10);
-        osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.25);
-
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc1.start(now);
-        osc1.stop(now + 0.10);
-        osc2.start(now + 0.10);
-        osc2.stop(now + 0.32);
-    } catch {
-    }
-};
+const playChime = playNotificationChime;
 
 const DEFAULT_NOTIFICATIONS = [
     {
@@ -94,10 +63,7 @@ export const NotificationProvider = ({ children }) => {
         return DEFAULT_NOTIFICATIONS;
     });
 
-    const [soundEnabled, setSoundEnabled] = useState(() => {
-        const saved = localStorage.getItem(SOUND_KEY);
-        return saved !== null ? saved === 'true' : true;
-    });
+    const { soundEnabled, setSoundEnabled } = useChatSettings();
 
     const [toastsEnabled, setToastsEnabled] = useState(() => {
         const saved = localStorage.getItem(TOAST_KEY);
@@ -113,10 +79,6 @@ export const NotificationProvider = ({ children }) => {
             console.error('Erro ao persistir notificações:', e);
         }
     }, [notifications]);
-
-    useEffect(() => {
-        localStorage.setItem(SOUND_KEY, String(soundEnabled));
-    }, [soundEnabled]);
 
     useEffect(() => {
         localStorage.setItem(TOAST_KEY, String(toastsEnabled));

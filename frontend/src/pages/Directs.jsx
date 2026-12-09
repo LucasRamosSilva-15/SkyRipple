@@ -33,6 +33,8 @@ import AttachmentComposer from '../components/AttachmentComposer';
 import { normalizeAttachment } from '../utils/attachments';
 import { getConversationCrypto, encryptMessage, decryptIncoming, initIdentity } from '../services/directCrypto';
 import { isEncryptedContent } from '../utils/e2ee';
+import { useChatSettings } from '../context/ChatSettingsContext';
+import { playMessageSentSound, playMessageReceivedSound } from '../utils/sound';
 
 const getAppTimeZone = () => {
     try {
@@ -221,6 +223,7 @@ const INITIAL_CONVERSATIONS = [
 ];
 
 const Directs = () => {
+    const { enterToSend, showTimestamps } = useChatSettings();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -675,6 +678,9 @@ const Directs = () => {
                     };
                     const updated = [...prev, newMsg];
                     cacheMessages(convId, updated.slice(-100));
+                    if (!isMe) {
+                        playMessageReceivedSound();
+                    }
                     return updated;
                 });
 
@@ -990,6 +996,7 @@ const Directs = () => {
             tempId,
             ...wire
         });
+        playMessageSentSound();
 
         if (isServerConv) {
             apiRequest(`/directs/conversations/${selectedConv.id}/messages`, {
@@ -1670,7 +1677,7 @@ const Directs = () => {
                                                                     )}
                                                                     {msg.likes && msg.likes.length > 0 && <span>{msg.likes.length}</span>}
                                                                 </button>
-                                                                <span title={fullDateTime}>{formattedTime}</span>
+                                                                {showTimestamps && <span title={fullDateTime}>{formattedTime}</span>}
                                                                 <span className="text-sky-500 dark:text-sky-400 font-bold">✓✓</span>
                                                             </div>
                                                         </div>
@@ -1802,7 +1809,7 @@ const Directs = () => {
                                                                 {msg.likes && msg.likes.length > 0 && <span>{msg.likes.length}</span>}
                                                             </button>
                                                             <span className="text-[10px] font-medium flex items-center gap-1.5 text-[#86868b] dark:text-slate-400">
-                                                                <span title={fullDateTime}>{formattedTime}</span>
+                                                                {showTimestamps && <span title={fullDateTime}>{formattedTime}</span>}
                                                                 <span className="text-sky-500 dark:text-sky-400 font-bold">✓✓</span>
                                                             </span>
                                                         </div>
@@ -1929,7 +1936,7 @@ const Directs = () => {
                                                             </div>
 
                                                             <div className="flex items-center gap-2 mt-1 ml-3 text-[10px] text-slate-400 dark:text-slate-500">
-                                                                <span title={fullDateTime}>{formattedTime}</span>
+                                                                {showTimestamps && <span title={fullDateTime}>{formattedTime}</span>}
                                                                 <button
                                                                     type="button"
                                                                     aria-label="Curtir mensagem"
@@ -2072,7 +2079,7 @@ const Directs = () => {
                                                     </div>
 
                                                     <div className="flex items-center gap-2 mt-0.5 px-1 w-full justify-start text-[10px] text-slate-400 dark:text-slate-500">
-                                                        <span title={fullDateTime}>{formattedTime}</span>
+                                                        {showTimestamps && <span title={fullDateTime}>{formattedTime}</span>}
                                                         <button
                                                             type="button"
                                                             aria-label="Curtir mensagem"
@@ -2136,14 +2143,32 @@ const Directs = () => {
                                     <AttachmentComposer value={pendingAttachment} onChange={setPendingAttachment} />
 
                                     <div className="relative flex-grow flex items-center">
-                                        <input
-                                            type="text"
+                                        <textarea
+                                            rows={1}
                                             name="message"
                                             maxLength={1000}
                                             value={inputMessage}
-                                            onChange={(e) => setInputMessage(e.target.value)}
+                                            onChange={(e) => {
+                                                setInputMessage(e.target.value);
+                                                e.target.style.height = 'auto';
+                                                e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.nativeEvent?.isComposing) return;
+                                                if (e.key === 'Enter') {
+                                                    if (enterToSend) {
+                                                        if (!e.shiftKey) {
+                                                            e.preventDefault();
+                                                            e.currentTarget.form?.requestSubmit();
+                                                        }
+                                                    } else if (e.ctrlKey || e.metaKey) {
+                                                        e.preventDefault();
+                                                        e.currentTarget.form?.requestSubmit();
+                                                    }
+                                                }
+                                            }}
                                             placeholder={`Mensagem para ${selectedConv.name}...`}
-                                            className={`skeuo-input w-full px-4 py-2 flex-grow text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 rounded-xl ${
+                                            className={`skeuo-input w-full px-4 py-2 flex-grow resize-none overflow-y-auto leading-snug max-h-[120px] text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 rounded-xl ${
                                                 inputMessage.length > 750 ? 'pr-20' : 'pr-14'
                                             }`}
                                         />
