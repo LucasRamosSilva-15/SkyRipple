@@ -111,12 +111,16 @@ const Register = () => {
                 })
             });
 
-            if (registerData?.token) {
-                setAuthToken(registerData.token);
-                socket.auth = { token: registerData.token };
+            if (!registerData?.token) {
+                setError('Não foi possível concluir o cadastro no servidor. Tente novamente.');
+                return;
             }
 
+            setAuthToken(registerData.token);
+            socket.auth = { token: registerData.token };
+
             localStorage.setItem('chat_isLoggedIn', 'true');
+            localStorage.setItem('chat_auth_provider', 'local');
             localStorage.setItem(
                 'chat_displayName',
                 registerData?.user?.name || registerData?.user?.displayName || data?.user?.user_metadata?.name || cleanName

@@ -15,7 +15,10 @@ export const removeAuthToken = () => {
 
 const AUTH_SESSION_KEYS = [
     'chat_token',
+    'token',
+    'refresh_token',
     'chat_isLoggedIn',
+    'chat_auth_provider',
     'chat_displayName',
     'chat_uniqueUserId',
     'chat_profilePhoto',
@@ -25,6 +28,7 @@ const AUTH_SESSION_KEYS = [
     'chat_email',
     'chat_notifications',
     'chat_needsPassword',
+    'chat_joinedRooms',
     'user'
 ];
 
@@ -47,6 +51,20 @@ export const clearAuthSession = () => {
         }
     });
     if (typeof window !== 'undefined') {
+        import('../socket')
+            .then(({ socket }) => {
+                if (socket?.connected || socket?.disconnect) {
+                    socket.disconnect();
+                }
+            })
+            .catch(() => {});
+        import('./directCrypto')
+            .then(({ clearCryptoCache }) => {
+                if (typeof clearCryptoCache === 'function') {
+                    clearCryptoCache();
+                }
+            })
+            .catch(() => {});
         window.dispatchEvent(new Event('profileUpdated'));
         window.dispatchEvent(new CustomEvent('sessionExpired'));
     }

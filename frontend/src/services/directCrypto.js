@@ -29,11 +29,7 @@ export const fetchUserPublicKey = async (userId) => {
 const api = {
   getPublicKey: (userId) => fetchUserPublicKey(userId),
   putPublicKey: async (publicKey) => {
-    try {
-      return await apiRequest('/directs/keys', { method: 'PUT', body: JSON.stringify({ publicKey }) });
-    } catch {
-      return null;
-    }
+    return await apiRequest('/directs/keys', { method: 'PUT', body: JSON.stringify({ publicKey }) });
   }
 };
 
@@ -63,7 +59,17 @@ const getIdentity = (userId) => {
 
 export const initIdentity = (userId) => {
   if (!userId || String(userId).startsWith('user_') || !localStorage.getItem('chat_token')) return Promise.resolve(null);
-  return getIdentity(userId).catch(() => null);
+  return getIdentity(userId)
+    .then((id) => {
+      if (id?.rotated && typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('skyripple_e2ee_rotated', '1');
+        } catch {}
+        window.dispatchEvent(new CustomEvent('e2eeIdentityRotated', { detail: { userId } }));
+      }
+      return id;
+    })
+    .catch(() => null);
 };
 
 export async function getConversationCrypto(userId, peerId, { refresh = false } = {}) {

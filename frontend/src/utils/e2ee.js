@@ -90,19 +90,42 @@ const sameJwk = (a, b) => Boolean(a && b && a.x === b.x && a.y === b.y && a.crv 
 export const ensureIdentity = async (userId, api) => {
   if (!isE2EESupported() || !userId) return null;
   let identity = await storeGet(`identity:${userId}`);
+  let generatedNew = false;
+  let hadProvisioned = false;
+  try {
+    hadProvisioned =
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(`skyripple_e2ee_provisioned:${userId}`) === '1';
+  } catch {}
+
   if (!identity?.privateKey || !identity?.publicJwk) {
     identity = await generateIdentity();
     await storePut(`identity:${userId}`, identity);
+    generatedNew = true;
   }
+
+  let rotated = false;
   try {
     const remote = await api.getPublicKey(userId);
-    if (!sameJwk(remote?.publicKey, identity.publicJwk)) {
-      await api.putPublicKey(identity.publicJwk);
+    const hadRemoteKey = Boolean(remote?.publicKey);
+    if (generatedNew && (hadProvisioned || (hadRemoteKey && !sameJwk(remote.publicKey, identity.publicJwk)))) {
+      rotated = true;
     }
+    if (!sameJwk(remote?.publicKey, identity.publicJwk)) {
+      const saved = await api.putPublicKey(identity.publicJwk);
+      if (!saved) {
+        throw new Error('Falha ao publicar chave pública E2EE.');
+      }
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(`skyripple_e2ee_provisioned:${userId}`, '1');
+      }
+    } catch {}
   } catch {
     return null;
   }
-  return identity;
+  return { ...identity, rotated };
 };
 
 const importPublic = (jwk) =>

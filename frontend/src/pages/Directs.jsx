@@ -232,6 +232,13 @@ const Directs = () => {
     const [imagePreview, setImagePreview] = useState(null);
     const [pendingAttachment, setPendingAttachment] = useState(null);
     const [e2eeInfo, setE2eeInfo] = useState({ active: false, safety: null });
+    const [identityRotatedNotice, setIdentityRotatedNotice] = useState(() => {
+        try {
+            return sessionStorage.getItem('skyripple_e2ee_rotated') === '1';
+        } catch {
+            return false;
+        }
+    });
     const e2eeInfoRef = useRef(e2eeInfo);
     const [e2eeRefreshTick, setE2eeRefreshTick] = useState(0);
     const [isNewConvModalOpen, setIsNewConvModalOpen] = useState(false);
@@ -487,6 +494,12 @@ const Directs = () => {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
     };
+
+    useEffect(() => {
+        const onRotated = () => setIdentityRotatedNotice(true);
+        window.addEventListener('e2eeIdentityRotated', onRotated);
+        return () => window.removeEventListener('e2eeIdentityRotated', onRotated);
+    }, []);
 
     useEffect(() => {
         e2eeInfoRef.current = e2eeInfo;
@@ -1390,6 +1403,25 @@ const Directs = () => {
                                     </button>
                                 </div>
                             </div>
+
+                            {identityRotatedNotice && (
+                                <div className="bg-amber-50 dark:bg-amber-950/50 px-4 py-2 border-b border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 shrink-0">
+                                    <span>
+                                        Uma nova chave E2EE foi gerada neste navegador. Mensagens criptografadas anteriores não poderão ser decifradas aqui.
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIdentityRotatedNotice(false);
+                                            try { sessionStorage.removeItem('skyripple_e2ee_rotated'); } catch {}
+                                        }}
+                                        className="p-1 text-amber-700 dark:text-amber-300 hover:opacity-80 shrink-0 cursor-pointer"
+                                        aria-label="Fechar aviso de chave"
+                                    >
+                                        <FaTimes size={12} />
+                                    </button>
+                                </div>
+                            )}
 
                             <div className={`overflow-hidden shrink-0 z-10 transition-all duration-300 ease-out bg-[#f5f5f7]/90 dark:bg-slate-800/90 backdrop-blur-md shadow-xs border-b ${
                                 isChatSearchOpen

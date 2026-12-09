@@ -61,6 +61,11 @@ function AppContent() {
       }
 
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
+        const authProvider = localStorage.getItem('chat_auth_provider');
+        const hasLocalToken = Boolean(localStorage.getItem('chat_token'));
+        if (authProvider === 'local' || (authProvider !== 'supabase' && hasLocalToken)) {
+          return;
+        }
         const hasSupabaseKeys = Object.keys(localStorage).some((key) => key.startsWith('sb-'));
         if (!hadSupabaseSessionRef.current && !hasSupabaseKeys) {
           return;

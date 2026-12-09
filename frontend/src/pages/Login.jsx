@@ -87,6 +87,7 @@ const Login = () => {
 
                 setAuthToken(data.token);
                 localStorage.setItem('chat_isLoggedIn', 'true');
+                localStorage.setItem('chat_auth_provider', 'local');
                 localStorage.setItem('chat_displayName', data.user?.name || data.user?.displayName || cleanEmail.split('@')[0]);
                 localStorage.setItem('chat_uniqueUserId', data.user?.id);
 

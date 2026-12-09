@@ -138,20 +138,28 @@ export const NotificationProvider = ({ children }) => {
     useEffect(() => {
         fetchServerNotifications();
 
+        const handleSessionExpired = () => {
+            setNotifications([]);
+            setToasts([]);
+            localStorage.removeItem(STORAGE_KEY);
+        };
+
         const handleAuthOrProfileChange = () => {
+            if (!getAuthToken()) {
+                handleSessionExpired();
+                return;
+            }
             fetchServerNotifications();
         };
 
         const handleStorage = (e) => {
             if (e.key === 'chat_token') {
+                if (!e.newValue) {
+                    handleSessionExpired();
+                    return;
+                }
                 fetchServerNotifications();
             }
-        };
-
-        const handleSessionExpired = () => {
-            setNotifications([]);
-            setToasts([]);
-            localStorage.removeItem(STORAGE_KEY);
         };
 
         window.addEventListener('profileUpdated', handleAuthOrProfileChange);

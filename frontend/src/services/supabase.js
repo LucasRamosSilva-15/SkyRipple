@@ -38,6 +38,7 @@ export const syncOAuthUserSession = async (session) => {
   if (data?.token) {
     setAuthToken(data.token);
     localStorage.setItem('chat_isLoggedIn', 'true');
+    localStorage.setItem('chat_auth_provider', 'supabase');
     localStorage.setItem('chat_displayName', data.user?.displayName || data.user?.name || name);
     localStorage.setItem('chat_uniqueUserId', data.user?.id || user.id);
     if (email) {
