@@ -7,8 +7,28 @@ import { formatNotificationPreview, isRoomOrDirectActive } from '../utils/notifi
 
 const NotificationContext = createContext();
 
-const STORAGE_KEY = 'chat_notifications';
+const LEGACY_STORAGE_KEY = 'chat_notifications';
 const TOAST_KEY = 'chat_notifToasts';
+
+const getCurrentUserId = () =>
+    localStorage.getItem('chat_userId') || localStorage.getItem('chat_uniqueUserId') || '';
+
+const getStorageKey = (uid = getCurrentUserId()) =>
+    uid ? `${LEGACY_STORAGE_KEY}:${uid}` : LEGACY_STORAGE_KEY;
+
+const triggerWebBackgroundNotification = ({ title, content, tag }) => {
+    try {
+        if (typeof document === 'undefined' || !document.hidden) return;
+        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        if (window.Notification.permission === 'granted') {
+            new window.Notification(title || 'SkyRipple', {
+                body: content || '',
+                tag: tag || undefined
+            });
+        }
+    } catch {
+    }
+};
 
 const playChime = playNotificationChime;
 
@@ -53,16 +73,19 @@ const mapNotification = (item) => ({
     data: item.data || null
 });
 
+const loadInitialNotifications = (key = getStorageKey()) => {
+    try {
+        const saved = localStorage.getItem(key);
+        if (saved) return JSON.parse(saved);
+    } catch (e) {
+        console.error('Erro ao ler notificações do localStorage:', e);
+    }
+    return DEFAULT_NOTIFICATIONS;
+};
+
 export const NotificationProvider = ({ children }) => {
-    const [notifications, setNotifications] = useState(() => {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved) return JSON.parse(saved);
-        } catch (e) {
-            console.error('Erro ao ler notificações do localStorage:', e);
-        }
-        return DEFAULT_NOTIFICATIONS;
-    });
+    const [storageKey, setStorageKey] = useState(() => getStorageKey());
+    const [notifications, setNotifications] = useState(() => loadInitialNotifications(getStorageKey()));
 
     const { soundEnabled, setSoundEnabled } = useChatSettings();
 
@@ -88,11 +111,11 @@ export const NotificationProvider = ({ children }) => {
 
     useEffect(() => {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(notifications));
+            localStorage.setItem(storageKey, JSON.stringify(notifications));
         } catch (e) {
             console.error('Erro ao persistir notificações:', e);
         }
-    }, [notifications]);
+    }, [notifications, storageKey]);
 
     useEffect(() => {
         localStorage.setItem(TOAST_KEY, String(toastsEnabled));
@@ -118,9 +141,12 @@ export const NotificationProvider = ({ children }) => {
         fetchServerNotifications();
 
         const handleSessionExpired = () => {
+            const currentKey = getStorageKey();
             setNotifications([]);
             setToasts([]);
-            localStorage.removeItem(STORAGE_KEY);
+            recentEventIdsRef.current.clear();
+            localStorage.removeItem(currentKey);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
         };
 
         const handleAuthOrProfileChange = () => {
@@ -128,6 +154,9 @@ export const NotificationProvider = ({ children }) => {
                 handleSessionExpired();
                 return;
             }
+            const nextKey = getStorageKey();
+            setStorageKey(nextKey);
+            setNotifications(loadInitialNotifications(nextKey));
             fetchServerNotifications();
         };
 
@@ -137,6 +166,9 @@ export const NotificationProvider = ({ children }) => {
                     handleSessionExpired();
                     return;
                 }
+                const nextKey = getStorageKey();
+                setStorageKey(nextKey);
+                setNotifications(loadInitialNotifications(nextKey));
                 fetchServerNotifications();
             }
         };
@@ -170,6 +202,11 @@ export const NotificationProvider = ({ children }) => {
 
         if (soundEnabled) {
             playChime();
+            triggerWebBackgroundNotification({
+                title: newNotif.title,
+                content: newNotif.content,
+                tag: newNotif.id
+            });
         }
 
         if (toastsEnabled) {
@@ -308,6 +345,11 @@ export const NotificationProvider = ({ children }) => {
             });
             if (soundEnabled) {
                 playChime();
+                triggerWebBackgroundNotification({
+                    title: formatted.title,
+                    content: formatted.content,
+                    tag: formatted.id
+                });
             }
             if (toastsEnabled) {
                 setToasts(prev => [formatted, ...prev].slice(0, 3));

@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { socketListeners, mockSocket, mockApiRequest } = vi.hoisted(() => {
@@ -40,6 +40,7 @@ vi.mock('../services/api', () => ({
 
 import { NotificationProvider, useNotifications } from '../context/NotificationContext';
 import { ChatSettingsProvider } from '../context/ChatSettingsContext';
+import NotificationsDropdown from '../components/NotificationsDropdown';
 
 function triggerSocket(event, payload) {
     const handlers = socketListeners.get(event);
@@ -71,8 +72,12 @@ describe('Notifications Privacy E2EE, Deduplication & Context Suppression', () =
         sessionStorage.clear();
         localStorage.setItem('chat_token', 'tok-123');
         localStorage.setItem('chat_userId', 'me-1');
-        localStorage.setItem('chat_notifications', JSON.stringify([]));
+        localStorage.setItem('chat_notifications:me-1', JSON.stringify([]));
         window.history.pushState({}, '', '/rooms');
+    });
+
+    afterEach(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     });
 
     it('mascara e2ee:v1: em Directs sem vazar ciphertext e sem disparar POST /notifications redundante', async () => {
@@ -237,5 +242,102 @@ describe('Notifications Privacy E2EE, Deduplication & Context Suppression', () =
         const invites = await screen.findAllByText('Convite para Chat Privado');
         expect(invites).toHaveLength(1);
         expect(invites[0].closest('li')).toHaveAttribute('data-link', '/chat?room=sala-vip');
+    });
+
+    it('isola chat_notifications:${userId} entre contas distintas', async () => {
+        localStorage.removeItem('chat_token');
+        localStorage.setItem(
+            'chat_notifications:user-A',
+            JSON.stringify([{ id: 'n-a', type: 'info', title: 'Aviso Conta A', content: 'Só A vê', read: false }])
+        );
+        localStorage.setItem(
+            'chat_notifications:user-B',
+            JSON.stringify([{ id: 'n-b', type: 'info', title: 'Aviso Conta B', content: 'Só B vê', read: false }])
+        );
+
+        localStorage.setItem('chat_userId', 'user-A');
+        const { unmount } = render(
+            <MemoryRouter>
+                <ChatSettingsProvider>
+                    <NotificationProvider>
+                        <NotificationProbe />
+                    </NotificationProvider>
+                </ChatSettingsProvider>
+            </MemoryRouter>
+        );
+
+        expect(await screen.findByText('Aviso Conta A')).toBeInTheDocument();
+        expect(screen.queryByText('Aviso Conta B')).not.toBeInTheDocument();
+        unmount();
+
+        localStorage.setItem('chat_userId', 'user-B');
+        render(
+            <MemoryRouter>
+                <ChatSettingsProvider>
+                    <NotificationProvider>
+                        <NotificationProbe />
+                    </NotificationProvider>
+                </ChatSettingsProvider>
+            </MemoryRouter>
+        );
+
+        expect(await screen.findByText('Aviso Conta B')).toBeInTheDocument();
+        expect(screen.queryByText('Aviso Conta A')).not.toBeInTheDocument();
+    });
+
+    it('aplica acessibilidade no NotificationsDropdown e dispara window.Notification quando document.hidden === true', async () => {
+        localStorage.setItem(
+            'chat_notifications:me-1',
+            JSON.stringify([
+                { id: 'n-1', type: 'message', title: 'Nova msg', content: 'Conteúdo teste', read: false, link: '/rooms' }
+            ])
+        );
+
+        const NotificationSpy = vi.fn();
+        NotificationSpy.permission = 'granted';
+        NotificationSpy.requestPermission = vi.fn(async () => 'granted');
+        vi.stubGlobal('Notification', NotificationSpy);
+
+        render(
+            <MemoryRouter>
+                <ChatSettingsProvider>
+                    <NotificationProvider>
+                        <NotificationsDropdown />
+                    </NotificationProvider>
+                </ChatSettingsProvider>
+            </MemoryRouter>
+        );
+
+        const bellBtn = screen.getByRole('button', { name: /Abrir Notificações/i });
+        expect(bellBtn).toBeInTheDocument();
+        expect(screen.getByLabelText('1 notificações não lidas')).toBeInTheDocument();
+
+        fireEvent.click(bellBtn);
+        const notifItem = screen.getByText('Nova msg').closest('[role="button"]');
+        expect(notifItem).toHaveAttribute('tabindex', '0');
+
+        fireEvent.keyDown(notifItem, { key: 'Enter' });
+        await waitFor(() => {
+            expect(screen.queryByLabelText('1 notificações não lidas')).not.toBeInTheDocument();
+        });
+
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+
+        act(() => {
+            triggerSocket('receive_message', {
+                id: 'bg-msg-1',
+                room_id: 'geral',
+                user_id: 'other-2',
+                user_name: 'Carlos',
+                content: 'Oi em segundo plano',
+            });
+        });
+
+        expect(NotificationSpy).toHaveBeenCalledWith(
+            'Nova mensagem em #geral',
+            expect.objectContaining({ body: 'Carlos: Oi em segundo plano' })
+        );
+
+        vi.unstubAllGlobals();
     });
 });

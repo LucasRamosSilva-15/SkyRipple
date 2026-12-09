@@ -101,7 +101,17 @@ const NotificationsDropdown = () => {
         <div className="relative" ref={dropdownRef}>
             <button
                 type="button"
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => {
+                    setIsOpen(!isOpen);
+                    if (
+                        typeof window !== 'undefined' &&
+                        'Notification' in window &&
+                        window.Notification.permission === 'default' &&
+                        typeof window.Notification.requestPermission === 'function'
+                    ) {
+                        window.Notification.requestPermission().catch(() => {});
+                    }
+                }}
                 className={`btn-secondary-glossy !w-8 !h-8 !p-0 rounded-full inline-flex items-center justify-center transition-all cursor-pointer relative ${
                     unreadCount > 0
                         ? 'text-sky-600 dark:text-sky-400'
@@ -115,6 +125,7 @@ const NotificationsDropdown = () => {
 
                 {unreadCount > 0 && (
                     <span
+                        aria-label={`${unreadCount} notificações não lidas`}
                         className="notification-badge absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 bg-gradient-to-b from-rose-500 to-rose-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center border border-white dark:border-slate-800 leading-none select-none [text-shadow:none]"
                         style={{ textShadow: 'none' }}
                     >
@@ -195,7 +206,10 @@ const NotificationsDropdown = () => {
                     </div>
                 </div>
 
-                <div className="max-h-[340px] overflow-y-auto skeuo-scrollbar divide-y divide-slate-100 dark:divide-slate-800/50">
+                <div
+                    aria-live="polite"
+                    className="max-h-[340px] overflow-y-auto skeuo-scrollbar divide-y divide-slate-100 dark:divide-slate-800/50"
+                >
                     {filteredNotifications.length === 0 ? (
                         <div className="py-10 px-4 text-center flex flex-col items-center justify-center">
                             <div className="skeuo-surface-orb-badge w-12 h-12 rounded-full flex items-center justify-center mb-3 text-slate-400 dark:text-slate-500">
@@ -221,7 +235,15 @@ const NotificationsDropdown = () => {
                         filteredNotifications.map((item) => (
                             <div
                                 key={item.id}
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => handleItemClick(item)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        handleItemClick(item);
+                                    }
+                                }}
                                 className={`p-4 border-b border-slate-100 dark:border-slate-800/50 flex items-start gap-3.5 transition-colors relative group cursor-pointer ${
                                     !item.read
                                         ? 'bg-sky-50/50 dark:bg-sky-950/20'

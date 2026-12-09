@@ -228,6 +228,30 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
   const [hasLocalE2EE, setHasLocalE2EE] = useState(false);
   const [isE2EEActive, setIsE2EEActive] = useState(false);
   const checkedPeersRef = useRef(new Set());
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const targetConvId = params.get('conv');
+    const targetUser = params.get('user');
+    if ((!targetConvId && !targetUser) || conversations.length === 0) return;
+
+    const match = conversations.find((c) => {
+      if (targetConvId && String(c.id) === String(targetConvId)) return true;
+      if (
+        targetUser &&
+        (String(c.partnerId) === String(targetUser) ||
+          String(c.username) === String(targetUser) ||
+          String(c.name) === String(targetUser))
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    if (match && String(selectedConvRef.current?.id) !== String(match.id)) {
+      setSelectedConv(match);
+    }
+  }, [location.search, conversations]);
   const [e2eeBlockedError, setE2eeBlockedError] = useState(null);
   const [identityRotatedNotice, setIdentityRotatedNotice] = useState(() => {
     try {

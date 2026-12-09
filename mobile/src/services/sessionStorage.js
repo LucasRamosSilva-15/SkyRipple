@@ -6,6 +6,7 @@ const SESSION_KEYS = [
   'refresh_token',
   'chat_isLoggedIn',
   'chat_displayName',
+  'chat_userId',
   'chat_uniqueUserId',
   'chat_profilePhoto',
   'chat_profileDesc',

@@ -35,7 +35,7 @@ function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const syncedSessionRef = useRef(null);
-  const { notifications, unreadCount, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDirectChatOpen, setIsDirectChatOpen] = useState(false);
   const isChatScreen = location.pathname.startsWith('/chat');
@@ -352,17 +352,44 @@ function AppLayout() {
           onClose={() => setIsNotificationsOpen(false)}
           title="Avisos e Notificações"
         >
-          <div className="anim-stagger-children space-y-2.5">
+          <div className="anim-stagger-children space-y-2.5" aria-live="polite">
             {notifications.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
                 Nenhuma notificação no momento.
               </div>
             ) : (
               notifications.map((n) => (
-                <div key={n.id} className="p-3 rounded-2xl skeuo-well flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">{n.title}</h4>
-                    <span className="text-[10px] text-slate-400">{n.time}</span>
+                <div
+                  key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    markAsRead(n.id);
+                    setIsNotificationsOpen(false);
+                    if (n.link) {
+                      navigate(n.link);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      markAsRead(n.id);
+                      setIsNotificationsOpen(false);
+                      if (n.link) {
+                        navigate(n.link);
+                      }
+                    }
+                  }}
+                  className={`p-3 rounded-2xl skeuo-well flex flex-col gap-1 cursor-pointer active:scale-[0.99] transition-transform ${
+                    !n.read ? 'border border-sky-400/40 bg-sky-500/5' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {!n.read && <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />}
+                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{n.title}</h4>
+                    </div>
+                    <span className="text-[10px] text-slate-400 shrink-0">{n.time}</span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-300">{n.desc}</p>
                 </div>
