@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
 export const ENTER_TO_SEND_KEY = 'chat_enterToSend';
 export const SOUND_ENABLED_KEY = 'chat_soundEnabled';
@@ -34,6 +34,9 @@ export function ChatSettingsProvider({ children }) {
   const [soundEnabled, setSoundEnabledState] = useState(() => readInitialSound());
   const [showTimestamps, setShowTimestampsState] = useState(() => readBool(SHOW_TIMESTAMPS_KEY, true));
 
+  const stateRef = useRef({ enterToSend, soundEnabled, showTimestamps });
+  stateRef.current = { enterToSend, soundEnabled, showTimestamps };
+
   const persistAndNotify = useCallback((key, value, mirrorKey = null) => {
     try {
       localStorage.setItem(key, String(value));
@@ -47,44 +50,57 @@ export function ChatSettingsProvider({ children }) {
   }, []);
 
   const setEnterToSend = useCallback((nextOrUpdater) => {
-    setEnterToSendState((prev) => {
-      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : Boolean(nextOrUpdater);
-      persistAndNotify(ENTER_TO_SEND_KEY, next);
-      return next;
-    });
+    const current = stateRef.current.enterToSend;
+    const next = typeof nextOrUpdater === 'function' ? Boolean(nextOrUpdater(current)) : Boolean(nextOrUpdater);
+    stateRef.current.enterToSend = next;
+    setEnterToSendState(next);
+    persistAndNotify(ENTER_TO_SEND_KEY, next);
   }, [persistAndNotify]);
 
   const setSoundEnabled = useCallback((nextOrUpdater) => {
-    setSoundEnabledState((prev) => {
-      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : Boolean(nextOrUpdater);
-      persistAndNotify(SOUND_ENABLED_KEY, next, LEGACY_SOUND_KEY);
-      return next;
-    });
+    const current = stateRef.current.soundEnabled;
+    const next = typeof nextOrUpdater === 'function' ? Boolean(nextOrUpdater(current)) : Boolean(nextOrUpdater);
+    stateRef.current.soundEnabled = next;
+    setSoundEnabledState(next);
+    persistAndNotify(SOUND_ENABLED_KEY, next, LEGACY_SOUND_KEY);
   }, [persistAndNotify]);
 
   const setShowTimestamps = useCallback((nextOrUpdater) => {
-    setShowTimestampsState((prev) => {
-      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : Boolean(nextOrUpdater);
-      persistAndNotify(SHOW_TIMESTAMPS_KEY, next);
-      return next;
-    });
+    const current = stateRef.current.showTimestamps;
+    const next = typeof nextOrUpdater === 'function' ? Boolean(nextOrUpdater(current)) : Boolean(nextOrUpdater);
+    stateRef.current.showTimestamps = next;
+    setShowTimestampsState(next);
+    persistAndNotify(SHOW_TIMESTAMPS_KEY, next);
   }, [persistAndNotify]);
 
   const toggleSetting = useCallback((key) => {
     if (key === 'enterToSend') {
-      setEnterToSend((prev) => !prev);
+      setEnterToSend(!stateRef.current.enterToSend);
     } else if (key === 'soundEnabled') {
-      setSoundEnabled((prev) => !prev);
+      setSoundEnabled(!stateRef.current.soundEnabled);
     } else if (key === 'showTimestamps') {
-      setShowTimestamps((prev) => !prev);
+      setShowTimestamps(!stateRef.current.showTimestamps);
     }
   }, [setEnterToSend, setSoundEnabled, setShowTimestamps]);
 
   useEffect(() => {
     const syncFromStorage = () => {
-      setEnterToSendState(readBool(ENTER_TO_SEND_KEY, true));
-      setSoundEnabledState(readInitialSound());
-      setShowTimestampsState(readBool(SHOW_TIMESTAMPS_KEY, true));
+      const nextEnter = readBool(ENTER_TO_SEND_KEY, true);
+      const nextSound = readInitialSound();
+      const nextTime = readBool(SHOW_TIMESTAMPS_KEY, true);
+
+      if (nextEnter !== stateRef.current.enterToSend) {
+        stateRef.current.enterToSend = nextEnter;
+        setEnterToSendState(nextEnter);
+      }
+      if (nextSound !== stateRef.current.soundEnabled) {
+        stateRef.current.soundEnabled = nextSound;
+        setSoundEnabledState(nextSound);
+      }
+      if (nextTime !== stateRef.current.showTimestamps) {
+        stateRef.current.showTimestamps = nextTime;
+        setShowTimestampsState(nextTime);
+      }
     };
 
     const handleStorage = (e) => {

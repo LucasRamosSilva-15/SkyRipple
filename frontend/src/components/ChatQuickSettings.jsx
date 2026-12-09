@@ -16,8 +16,10 @@ const ChatQuickSettings = () => {
                     <span className="font-semibold text-slate-700 dark:text-slate-200">Enter envia</span>
                     <button
                         type="button"
+                        role="switch"
+                        aria-checked={Boolean(enterToSend)}
                         onClick={() => toggleSetting('enterToSend')}
-                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border ${
+                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                             enterToSend
                                 ? 'bg-sky-500 border-sky-400 shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]'
                                 : 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 shadow-inner'
@@ -26,7 +28,7 @@ const ChatQuickSettings = () => {
                         aria-label="Alternar Enter para enviar"
                     >
                         <div
-                            className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
+                            className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
                                 enterToSend ? 'translate-x-4' : 'translate-x-0'
                             }`}
                         />
@@ -37,8 +39,10 @@ const ChatQuickSettings = () => {
                     <span className="font-semibold text-slate-700 dark:text-slate-200">Sons</span>
                     <button
                         type="button"
+                        role="switch"
+                        aria-checked={Boolean(soundEnabled)}
                         onClick={() => toggleSetting('soundEnabled')}
-                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border ${
+                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                             soundEnabled
                                 ? 'bg-sky-500 border-sky-400 shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]'
                                 : 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 shadow-inner'
@@ -47,7 +51,7 @@ const ChatQuickSettings = () => {
                         aria-label="Alternar sons de notificações"
                     >
                         <div
-                            className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
+                            className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
                                 soundEnabled ? 'translate-x-4' : 'translate-x-0'
                             }`}
                         />
@@ -58,8 +62,10 @@ const ChatQuickSettings = () => {
                     <span className="font-semibold text-slate-700 dark:text-slate-200">Horários</span>
                     <button
                         type="button"
+                        role="switch"
+                        aria-checked={Boolean(showTimestamps)}
                         onClick={() => toggleSetting('showTimestamps')}
-                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border ${
+                        className={`w-9 h-5 rounded-full relative flex items-center px-0.5 transition-colors cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                             showTimestamps
                                 ? 'bg-sky-500 border-sky-400 shadow-[inset_0_1px_2px_rgba(0,0,0,0.2)]'
                                 : 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 shadow-inner'
@@ -68,7 +74,7 @@ const ChatQuickSettings = () => {
                         aria-label="Alternar exibição de horários"
                     >
                         <div
-                            className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
+                            className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-md transition-transform ${
                                 showTimestamps ? 'translate-x-4' : 'translate-x-0'
                             }`}
                         />

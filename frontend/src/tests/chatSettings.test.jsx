@@ -1,3 +1,4 @@
+import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -36,35 +37,70 @@ describe('ChatSettingsProvider & Ajustes Rápidos', () => {
     localStorage.setItem('chat_displayName', 'Lucas');
   });
 
-  it('1. Sincroniza alternância entre ChatQuickSettings e Settings em tempo real', () => {
+  it('1. Sincroniza alternância entre ChatQuickSettings e Settings em tempo real (inclusive em StrictMode)', () => {
     localStorage.setItem('chat_notifSound', 'false');
 
     render(
-      <MemoryRouter>
-        <ChatSettingsProvider>
-          <NotificationProvider>
-            <ChatQuickSettings />
-            <Settings />
-          </NotificationProvider>
-        </ChatSettingsProvider>
-      </MemoryRouter>
+      <React.StrictMode>
+        <MemoryRouter>
+          <ChatSettingsProvider>
+            <NotificationProvider>
+              <ChatQuickSettings />
+              <Settings />
+            </NotificationProvider>
+          </ChatSettingsProvider>
+        </MemoryRouter>
+      </React.StrictMode>
     );
 
     expect(localStorage.getItem('chat_soundEnabled')).toBe('false');
 
     fireEvent.click(screen.getByRole('button', { name: /^Notificações$/i }));
 
-    const enterQuickBtn = screen.getByRole('button', { name: /alternar enter para enviar/i });
-    const enterSettingsBtn = screen.getByRole('button', { name: /enter envia mensagens/i });
-    expect(enterSettingsBtn.className).toContain('bg-sky-500');
+    const enterQuickBtn = screen.getByRole('switch', { name: /alternar enter para enviar/i });
+    const enterSettingsBtn = screen.getByRole('switch', { name: /enter envia mensagens/i });
+    expect(enterQuickBtn).toHaveAttribute('aria-checked', 'true');
+    expect(enterSettingsBtn).toHaveAttribute('aria-checked', 'true');
 
     fireEvent.click(enterQuickBtn);
+    expect(enterQuickBtn).toHaveAttribute('aria-checked', 'false');
+    expect(enterSettingsBtn).toHaveAttribute('aria-checked', 'false');
     expect(localStorage.getItem('chat_enterToSend')).toBe('false');
-    expect(enterSettingsBtn.className).toContain('bg-slate-300');
 
-    const timeSettingsBtn = screen.getByRole('button', { name: /exibir horários nas mensagens/i });
-    fireEvent.click(timeSettingsBtn);
+    fireEvent.click(enterQuickBtn);
+    expect(enterQuickBtn).toHaveAttribute('aria-checked', 'true');
+    expect(enterSettingsBtn).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('chat_enterToSend')).toBe('true');
+
+    const soundQuickBtn = screen.getByRole('switch', { name: /alternar sons de notificações/i });
+    const soundSettingsBtn = screen.getByRole('switch', { name: /sons de notificação/i });
+    expect(soundQuickBtn).toHaveAttribute('aria-checked', 'false');
+    expect(soundSettingsBtn).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(soundQuickBtn);
+    expect(soundQuickBtn).toHaveAttribute('aria-checked', 'true');
+    expect(soundSettingsBtn).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('chat_soundEnabled')).toBe('true');
+
+    fireEvent.click(soundQuickBtn);
+    expect(soundQuickBtn).toHaveAttribute('aria-checked', 'false');
+    expect(soundSettingsBtn).toHaveAttribute('aria-checked', 'false');
+    expect(localStorage.getItem('chat_soundEnabled')).toBe('false');
+
+    const timeQuickBtn = screen.getByRole('switch', { name: /alternar exibição de horários/i });
+    const timeSettingsBtn = screen.getByRole('switch', { name: /exibir horários nas mensagens/i });
+    expect(timeQuickBtn).toHaveAttribute('aria-checked', 'true');
+    expect(timeSettingsBtn).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(timeQuickBtn);
+    expect(timeQuickBtn).toHaveAttribute('aria-checked', 'false');
+    expect(timeSettingsBtn).toHaveAttribute('aria-checked', 'false');
     expect(localStorage.getItem('chat_showTimestamps')).toBe('false');
+
+    fireEvent.click(timeSettingsBtn);
+    expect(timeQuickBtn).toHaveAttribute('aria-checked', 'true');
+    expect(timeSettingsBtn).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('chat_showTimestamps')).toBe('true');
   });
 
   it('2. Respeita Enter vs Shift+Enter vs Ctrl+Enter e oculta horários no Chat', async () => {
@@ -110,7 +146,7 @@ describe('ChatSettingsProvider & Ajustes Rápidos', () => {
     });
     expect(screen.getByText(expectedTime)).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /alternar exibição de horários/i })[0]);
+    fireEvent.click(screen.getAllByRole('switch', { name: /alternar exibição de horários/i })[0]);
     expect(screen.queryByText(expectedTime)).not.toBeInTheDocument();
 
     const textarea = screen.getByPlaceholderText('Digite uma mensagem...');
@@ -125,7 +161,7 @@ describe('ChatSettingsProvider & Ajustes Rápidos', () => {
     );
 
     socket.emit.mockClear();
-    fireEvent.click(screen.getAllByRole('button', { name: /alternar enter para enviar/i })[0]);
+    fireEvent.click(screen.getAllByRole('switch', { name: /alternar enter para enviar/i })[0]);
     fireEvent.change(textarea, { target: { value: 'Msg com Ctrl+Enter' } });
 
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });

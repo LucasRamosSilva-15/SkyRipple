@@ -376,13 +376,15 @@ const Settings = () => {
                                             </div>
                                             <button
                                                 type="button"
+                                                role="switch"
+                                                aria-checked={Boolean(soundEnabled)}
                                                 onClick={() => setSoundEnabled(!soundEnabled)}
                                                 aria-label="Sons de Notificação"
-                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
+                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                                                     soundEnabled ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
                                                 }`}
                                             >
-                                                <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                                <div className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
                                                     soundEnabled ? 'translate-x-5' : 'translate-x-0'
                                                 }`}></div>
                                             </button>
@@ -395,13 +397,15 @@ const Settings = () => {
                                             </div>
                                             <button
                                                 type="button"
+                                                role="switch"
+                                                aria-checked={Boolean(enterToSend)}
                                                 onClick={() => setEnterToSend(!enterToSend)}
                                                 aria-label="Enter envia mensagens"
-                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
+                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                                                     enterToSend ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
                                                 }`}
                                             >
-                                                <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                                <div className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
                                                     enterToSend ? 'translate-x-5' : 'translate-x-0'
                                                 }`}></div>
                                             </button>
@@ -414,13 +418,15 @@ const Settings = () => {
                                             </div>
                                             <button
                                                 type="button"
+                                                role="switch"
+                                                aria-checked={Boolean(showTimestamps)}
                                                 onClick={() => setShowTimestamps(!showTimestamps)}
                                                 aria-label="Exibir horários nas mensagens"
-                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 ${
+                                                className={`w-11 h-6 rounded-full relative flex items-center px-1 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                                                     showTimestamps ? 'bg-sky-500 shadow-inner' : 'bg-slate-300 dark:bg-slate-700'
                                                 }`}
                                             >
-                                                <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                                <div className={`pointer-events-none w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
                                                     showTimestamps ? 'translate-x-5' : 'translate-x-0'
                                                 }`}></div>
                                             </button>
