@@ -18,16 +18,21 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
 
     const handleGoogleSignIn = async () => {
+        setError(null);
+        setLoading(true);
         try {
-            const { error } = await supabase.auth.signInWithOAuth({
+            const { error: oauthError } = await supabase.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
                     redirectTo: `${window.location.origin}/auth/callback`,
                 },
             });
-            if (error) throw error;
-        } catch (error) {
-            console.error('Erro na autenticação com a Google:', error.message);
+            if (oauthError) throw oauthError;
+        } catch (err) {
+            console.error('Erro na autenticação com a Google:', err.message);
+            setError(err.message || 'Erro ao conectar com a Google.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -37,7 +42,7 @@ const Login = () => {
         setSessionExpiredNotice(false);
 
         const cleanEmail = email.trim();
-        const cleanPassword = password.trim();
+        const cleanPassword = password;
 
         if (cleanEmail !== "" && cleanPassword !== "") {
             setLoading(true);
@@ -90,13 +95,21 @@ const Login = () => {
                 localStorage.setItem('chat_auth_provider', 'local');
                 localStorage.setItem('chat_displayName', data.user?.name || data.user?.displayName || cleanEmail.split('@')[0]);
                 localStorage.setItem('chat_uniqueUserId', data.user?.id);
+                if (data.user?.email || cleanEmail) {
+                    localStorage.setItem('chat_email', data.user?.email || cleanEmail);
+                }
+                if (data.user?.hasPassword === false) {
+                    localStorage.setItem('chat_needsPassword', 'true');
+                } else {
+                    localStorage.removeItem('chat_needsPassword');
+                }
 
                 socket.auth = { token: data.token };
                 socket.disconnect();
                 socket.connect();
 
                 window.dispatchEvent(new Event('profileUpdated'));
-                navigate('/rooms');
+                navigate(data.user?.hasPassword === false ? '/set-password' : '/rooms');
             } catch (err) {
                 setError(err.message || 'Erro ao fazer login.');
             } finally {
@@ -120,7 +133,7 @@ const Login = () => {
                         </div>
                     )}
                     {error && (
-                        <div className="p-2.5 text-xs rounded-lg font-medium bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900">
+                        <div role="alert" aria-live="polite" className="p-2.5 text-xs rounded-lg font-medium bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900">
                             {error}
                         </div>
                     )}
@@ -137,6 +150,7 @@ const Login = () => {
                                 id="email"
                                 placeholder="E-mail"
                                 required
+                                autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 className="skeuo-input w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl"
@@ -161,6 +175,7 @@ const Login = () => {
                                 id="password"
                                 placeholder="Senha"
                                 required
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 className="skeuo-input w-full pl-9 pr-10 py-2.5 text-sm rounded-xl"
@@ -218,7 +233,8 @@ const Login = () => {
                     <button
                         type="button"
                         onClick={handleGoogleSignIn}
-                        className="btn-secondary-glossy w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2.5 font-medium rounded-xl hover:opacity-90 transition-opacity cursor-pointer text-slate-700 dark:text-slate-200"
+                        disabled={loading}
+                        className="btn-secondary-glossy w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2.5 font-medium rounded-xl hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200"
                     >
                         <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
                             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

@@ -33,22 +33,25 @@ const SetPassword = () => {
             navigate('/rooms', { replace: true });
             return;
         }
-        if (!accountEmail) {
-            apiRequest('/auth/me')
-                .then((me) => {
-                    if (me?.hasPassword === true) {
-                        localStorage.removeItem('chat_needsPassword');
-                        navigate('/rooms', { replace: true });
-                        return;
-                    }
-                    if (me?.email) {
-                        setAccountEmail(me.email);
-                        localStorage.setItem('chat_email', me.email);
-                    }
-                })
-                .catch(() => {});
-        }
-    }, [accountEmail, navigate]);
+        let cancelled = false;
+        apiRequest('/auth/me')
+            .then((me) => {
+                if (cancelled) return;
+                if (me?.hasPassword === true) {
+                    localStorage.removeItem('chat_needsPassword');
+                    navigate('/rooms', { replace: true });
+                    return;
+                }
+                if (me?.email) {
+                    setAccountEmail(me.email);
+                    localStorage.setItem('chat_email', me.email);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [navigate]);
 
     const passwordStrength = getPasswordStrength(password);
 
@@ -56,8 +59,7 @@ const SetPassword = () => {
         e.preventDefault();
         setError(null);
 
-        const cleanPassword = password.trim();
-        if (cleanPassword.length < 6) {
+        if (password.length < 6) {
             setError('A senha deve conter no mínimo 6 caracteres.');
             return;
         }
@@ -66,10 +68,17 @@ const SetPassword = () => {
         try {
             await apiRequest('/auth/set-password', {
                 method: 'POST',
-                body: JSON.stringify({ password: cleanPassword })
+                body: JSON.stringify({ password })
             });
 
             localStorage.removeItem('chat_needsPassword');
+            try {
+                const rawUser = localStorage.getItem('user');
+                if (rawUser) {
+                    const parsedUser = JSON.parse(rawUser);
+                    localStorage.setItem('user', JSON.stringify({ ...parsedUser, hasPassword: true }));
+                }
+            } catch {}
             window.dispatchEvent(new Event('profileUpdated'));
             navigate('/rooms', { replace: true });
         } catch (err) {
@@ -91,7 +100,7 @@ const SetPassword = () => {
 
                 <form className="text-left space-y-3.5" onSubmit={handleSubmit}>
                     {error && (
-                        <div className="p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in">
+                        <div role="alert" aria-live="polite" className="p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in">
                             <AlertCircle className="w-4 h-4 shrink-0" />
                             <span>{error}</span>
                         </div>
@@ -161,7 +170,7 @@ const SetPassword = () => {
                         type="submit"
                         aria-label="Salvar Senha e Continuar"
                         className="skeuo-btn-primary w-full py-2.5 text-sm sm:text-[15px] font-semibold text-white flex items-center justify-center gap-2 rounded-xl shadow-md transition-all active:scale-[0.99] mt-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        disabled={loading || !password.trim()}
+                        disabled={loading || !password}
                     >
                         {loading ? 'Salvando...' : (
                             <>

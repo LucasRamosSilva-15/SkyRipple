@@ -26,16 +26,21 @@ const Register = () => {
     const [otpCode, setOtpCode] = useState("");
 
     const handleGoogleSignIn = async () => {
+        setError(null);
+        setLoading(true);
         try {
-            const { error } = await supabase.auth.signInWithOAuth({
+            const { error: oauthError } = await supabase.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
                     redirectTo: `${window.location.origin}/auth/callback`,
                 },
             });
-            if (error) throw error;
-        } catch (error) {
-            console.error('Erro na autenticação com a Google:', error.message);
+            if (oauthError) throw oauthError;
+        } catch (err) {
+            console.error('Erro na autenticação com a Google:', err.message);
+            setError(err.message || 'Erro ao conectar com a Google.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -50,7 +55,7 @@ const Register = () => {
 
         const cleanUsername = username.trim();
         const cleanEmail = email.trim();
-        const cleanPassword = password.trim();
+        const cleanPassword = password;
 
         if (cleanUsername !== "" && cleanEmail !== "" && cleanPassword !== "") {
             setLoading(true);
@@ -100,7 +105,7 @@ const Register = () => {
 
             const cleanName = username.trim();
             const cleanEmail = email.trim();
-            const cleanPassword = password.trim();
+            const cleanPassword = password;
 
             const registerData = await apiRequest('/auth/register', {
                 method: 'POST',
@@ -121,6 +126,7 @@ const Register = () => {
 
             localStorage.setItem('chat_isLoggedIn', 'true');
             localStorage.setItem('chat_auth_provider', 'local');
+            localStorage.setItem('chat_email', cleanEmail);
             localStorage.setItem(
                 'chat_displayName',
                 registerData?.user?.name || registerData?.user?.displayName || data?.user?.user_metadata?.name || cleanName
@@ -202,7 +208,7 @@ const Register = () => {
 
                         <form className="text-left space-y-3.5" onSubmit={handleRegister}>
                             {error && (
-                                <div className="p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in">
+                                <div role="alert" aria-live="polite" className="p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in">
                                     <AlertCircle className="w-4 h-4 shrink-0" />
                                     <span>{error}</span>
                                 </div>
@@ -223,7 +229,7 @@ const Register = () => {
                                         required
                                         value={username}
                                         onChange={(e) => setUsername(e.target.value)}
-                                        autoComplete="off"
+                                        autoComplete="username"
                                         className="skeuo-input w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl"
                                     />
                                 </div>
@@ -244,7 +250,7 @@ const Register = () => {
                                         required
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        autoComplete="off"
+                                        autoComplete="email"
                                         className="skeuo-input w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl"
                                     />
                                 </div>
@@ -359,7 +365,8 @@ const Register = () => {
                             <button
                                 type="button"
                                 onClick={handleGoogleSignIn}
-                                className="btn-secondary-glossy w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2.5 font-medium rounded-xl hover:opacity-90 transition-opacity cursor-pointer text-slate-700 dark:text-slate-200"
+                                disabled={loading}
+                                className="btn-secondary-glossy w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2.5 font-medium rounded-xl hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200"
                             >
                                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
                                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -393,7 +400,7 @@ const Register = () => {
                         </p>
 
                         {error && (
-                            <div className="w-full mb-4 p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in text-left">
+                            <div role="alert" aria-live="polite" className="w-full mb-4 p-3 text-xs rounded-xl font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-900 flex items-center gap-2 animate-fade-in text-left">
                                 <AlertCircle className="w-4 h-4 shrink-0" />
                                 <span>{error}</span>
                             </div>

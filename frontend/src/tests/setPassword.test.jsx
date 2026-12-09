@@ -37,6 +37,7 @@ describe('SetPassword Page & OAuth Guard', () => {
     localStorage.setItem('chat_needsPassword', 'true');
     localStorage.setItem('chat_email', 'google@example.com');
     localStorage.setItem('chat_displayName', 'Lucas Google');
+    apiRequest.mockResolvedValueOnce({ email: 'google@example.com', hasPassword: false });
     apiRequest.mockResolvedValueOnce({ message: 'Senha definida com sucesso.', user: { hasPassword: true } });
 
     render(
