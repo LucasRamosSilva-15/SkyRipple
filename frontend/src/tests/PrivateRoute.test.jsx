@@ -59,6 +59,7 @@ describe('PrivateRoute Component', () => {
 
   it('3. Renderiza o conteúdo sem reconectar o socket caso ele já esteja conectado', () => {
     localStorage.setItem('chat_isLoggedIn', 'true');
+    localStorage.setItem('chat_token', 'jwt-fake-123');
     socket.connected = true;
 
     render(
@@ -71,5 +72,22 @@ describe('PrivateRoute Component', () => {
 
     expect(screen.getByText('Acesso Permitido')).toBeInTheDocument();
     expect(socket.connect).not.toHaveBeenCalled();
+  });
+
+  it('4. Redireciona para /login se chat_token estiver ausente mesmo com socket.connected = true', () => {
+    localStorage.setItem('chat_isLoggedIn', 'true');
+    socket.connected = true;
+
+    render(
+      <MemoryRouter initialEntries={['/protected']}>
+        <Routes>
+          <Route path="/login" element={<MockLogin />} />
+          <Route path="/protected" element={<PrivateRoute><MockChild /></PrivateRoute>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Página de Login')).toBeInTheDocument();
+    expect(screen.queryByText('Acesso Permitido')).not.toBeInTheDocument();
   });
 });

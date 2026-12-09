@@ -131,7 +131,7 @@ describe('Authentication Flow Tests', () => {
       expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
         provider: 'google',
         options: {
-          redirectTo: expect.stringMatching(/\/$/),
+          redirectTo: expect.stringMatching(/\/auth\/callback$/),
         },
       });
     });
@@ -250,7 +250,7 @@ describe('Authentication Flow Tests', () => {
       expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
         provider: 'google',
         options: {
-          redirectTo: expect.stringMatching(/\/$/),
+          redirectTo: expect.stringMatching(/\/auth\/callback$/),
         },
       });
     });

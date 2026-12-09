@@ -5,12 +5,12 @@ import { socket } from '../socket';
 const PrivateRoute = ({ children }) => {
     const location = useLocation();
     const [isLoggedIn, setIsLoggedIn] = useState(() => {
-        return localStorage.getItem('chat_isLoggedIn') === 'true' && (!!localStorage.getItem('chat_token') || socket.connected);
+        return localStorage.getItem('chat_isLoggedIn') === 'true' && !!localStorage.getItem('chat_token');
     });
 
     useEffect(() => {
         const handleAuthChange = () => {
-            const hasAuth = localStorage.getItem('chat_isLoggedIn') === 'true' && (!!localStorage.getItem('chat_token') || socket.connected);
+            const hasAuth = localStorage.getItem('chat_isLoggedIn') === 'true' && !!localStorage.getItem('chat_token');
             setIsLoggedIn(hasAuth);
         };
 

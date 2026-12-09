@@ -44,11 +44,12 @@ describe('API Utils Tests', () => {
 
             const result = await apiRequest('/test-endpoint');
 
-            expect(fetch).toHaveBeenCalledWith(`${API_URL}/test-endpoint`, {
+            expect(fetch).toHaveBeenCalledWith(`${API_URL}/test-endpoint`, expect.objectContaining({
                 headers: {
                     'Content-Type': 'application/json'
-                }
-            });
+                },
+                signal: expect.any(AbortSignal)
+            }));
             expect(result).toEqual(mockData);
         });
 
@@ -62,12 +63,13 @@ describe('API Utils Tests', () => {
 
             await apiRequest('/secure-endpoint');
 
-            expect(fetch).toHaveBeenCalledWith(`${API_URL}/secure-endpoint`, {
+            expect(fetch).toHaveBeenCalledWith(`${API_URL}/secure-endpoint`, expect.objectContaining({
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer my-secret-token'
-                }
-            });
+                },
+                signal: expect.any(AbortSignal)
+            }));
         });
 
         it('4. Deve mesclar custom headers preservando o Authorization', async () => {
@@ -84,13 +86,14 @@ describe('API Utils Tests', () => {
                 }
             });
 
-            expect(fetch).toHaveBeenCalledWith(`${API_URL}/upload`, {
+            expect(fetch).toHaveBeenCalledWith(`${API_URL}/upload`, expect.objectContaining({
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer token',
                     'X-Custom-Header': 'CustomValue'
-                }
-            });
+                },
+                signal: expect.any(AbortSignal)
+            }));
         });
 
         it('5. Deve lançar Erro extraído do JSON quando response.ok for falso', async () => {

@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CookieBanner from './components/CookieBanner';
@@ -36,7 +36,8 @@ import { clearAuthSession } from './services/api';
 import { socket } from './socket';
 import { initIdentity } from './services/directCrypto';
 
-function App() {
+function AppContent() {
+  const navigate = useNavigate();
   const hadSupabaseSessionRef = useRef(
     Object.keys(localStorage).some((key) => key.startsWith('sb-'))
   );
@@ -74,57 +75,33 @@ function App() {
       }
 
       if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        const currentPath = window.location.pathname;
+        if (currentPath === '/auth/callback') {
+          return;
+        }
+
         const urlParams = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
         const isMobile =
           urlParams.get('source') === 'mobile' ||
           localStorage.getItem('auth_source') === 'mobile';
+        if (isMobile) {
+          return;
+        }
 
         const hasToken = localStorage.getItem('chat_token');
-        let synced = null;
         if (!hasToken) {
           try {
-            synced = await syncOAuthUserSession(session);
+            const synced = await syncOAuthUserSession(session);
             if (
-              !isMobile &&
               synced?.token &&
               synced.user?.hasPassword === false &&
               window.location.pathname !== '/set-password'
             ) {
-              window.location.replace('/set-password');
-              return;
+              navigate('/set-password', { replace: true });
             }
           } catch (err) {
             console.error('Falha ao sincronizar OAuth com o backend:', err);
           }
-        }
-
-        if (isMobile) {
-          localStorage.removeItem('auth_source');
-          const tokenToSend = synced?.token || localStorage.getItem('chat_token') || session.access_token;
-          const rawUser = synced?.user || session.user;
-          const realName =
-            rawUser?.user_metadata?.full_name ||
-            rawUser?.user_metadata?.name ||
-            rawUser?.displayName ||
-            rawUser?.name ||
-            (rawUser?.email ? rawUser.email.split('@')[0] : 'Usuário');
-
-          const usernameHandle =
-            rawUser?.user_metadata?.user_name ||
-            rawUser?.username ||
-            (rawUser?.email ? rawUser.email.split('@')[0] : 'usuario');
-
-          const userToSend = {
-            ...(rawUser || {}),
-            displayName: realName,
-            name: realName,
-            username: usernameHandle,
-            handle: usernameHandle
-          };
-
-          const deepLink = `skyripple://auth/callback?token=${encodeURIComponent(tokenToSend)}&user=${encodeURIComponent(JSON.stringify(userToSend))}${session.refresh_token ? `&refresh_token=${encodeURIComponent(session.refresh_token)}` : ''}`;
-          window.location.href = deepLink;
         }
       }
     });
@@ -132,10 +109,8 @@ function App() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, []);
+  }, [navigate]);
   return (
-    <NotificationProvider>
-      <Router>
         <div className="min-h-screen flex flex-col relative overflow-x-hidden">
           <SkyBackground />
           <Navbar />
@@ -165,8 +140,16 @@ function App() {
         <CookieBanner />
         <Footer />
       </div>
-    </Router>
-  </NotificationProvider>
+  );
+}
+
+function App() {
+  return (
+    <NotificationProvider>
+      <Router>
+        <AppContent />
+      </Router>
+    </NotificationProvider>
   );
 }
 
