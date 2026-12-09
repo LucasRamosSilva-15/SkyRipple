@@ -21,7 +21,13 @@ class MessageController {
   async listByRoom(req, res) {
     try {
       const { limit, before, since } = req.query;
-      const data = await MessageService.getMessagesByRoom(req.params.roomId, { limit, before, since });
+      const data = await MessageService.getMessagesByRoom(req.params.roomId, {
+        limit,
+        before,
+        since,
+        userId: req.userId,
+        isAdmin: Boolean(req.admin)
+      });
       return res.status(200).json(data);
     } catch (error) {
       return handleError(res, error);

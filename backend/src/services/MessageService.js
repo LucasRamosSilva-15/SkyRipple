@@ -1,4 +1,5 @@
 const MessageRepository = require('../repositories/MessageRepository');
+const RoomRepository = require('../repositories/RoomRepository');
 const RoomMemberRepository = require('../repositories/RoomMemberRepository');
 const { sanitizeText } = require('../utils/security');
 const { logSecurityEvent } = require('../utils/auditLogger');
@@ -65,13 +66,27 @@ class MessageService {
     return newMessage;
   }
 
-  async getMessagesByRoom(roomId, { limit, before, since } = {}) {
+  async getMessagesByRoom(roomId, { limit, before, since, userId = null, isAdmin = false } = {}) {
     if (!roomId) {
       throw new Error('ID da sala é obrigatório.');
     }
     if (since !== undefined && since !== null && String(since).trim() !== '' && !parseSinceDate(since)) {
       throw new Error('Parâmetro "since" inválido. Informe uma data ISO 8601 ou timestamp em milissegundos.');
     }
+
+    const room = await RoomRepository.findById(roomId);
+    if (!room) {
+      throw new Error('Sala não encontrada.');
+    }
+
+    if (!isAdmin) {
+      const isOwner = Boolean(userId && (room.owner_id === userId || room.created_by === userId));
+      const member = userId ? await RoomMemberRepository.findByRoomAndUser(roomId, userId) : null;
+      if (!isOwner && !member) {
+        throw new Error('Sem permissão para acessar mensagens desta sala.');
+      }
+    }
+
     return await MessageRepository.findByRoomId(roomId, parseHistoryParams({ limit, before, since }));
   }
 

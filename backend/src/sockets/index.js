@@ -35,27 +35,37 @@ const initSockets = (server) => {
     socket.on('request_online_users', sendOnlineSnapshot);
 
     socket.on('joinRoom', (payload) => {
-      handleJoinRoom(io, socket, payload);
+      const roomId = payload?.roomId || payload?.room;
+      const authId = socket.user?.id ? String(socket.user.id) : null;
+      const user = {
+        id: authId,
+        name: socket.user?.displayName || payload?.user?.name || 'Usuário',
+        email: socket.user?.email || null
+      };
+      handleJoinRoom(io, socket, { roomId, user });
     });
 
     socket.on('join_room', (payload) => {
       const roomId = payload?.roomId || payload?.room;
-      const user = payload?.user || {
-        id: payload?.userId || socket.user?.id,
-        name: payload?.userName || payload?.displayName || socket.user?.displayName || 'Usuário',
-        email: payload?.email || socket.user?.email
+      const authId = socket.user?.id ? String(socket.user.id) : null;
+      const user = {
+        id: authId,
+        name: socket.user?.displayName || payload?.userName || payload?.displayName || 'Usuário',
+        email: socket.user?.email || null
       };
       handleJoinRoom(io, socket, { roomId, user });
     });
 
     socket.on('leaveRoom', (payload) => {
-      handleLeaveRoom(io, socket, payload);
+      const roomId = payload?.roomId || payload?.room;
+      const authId = socket.user?.id ? String(socket.user.id) : null;
+      handleLeaveRoom(io, socket, { roomId, userId: authId });
     });
 
     socket.on('leave_room', (payload) => {
       const roomId = payload?.roomId || payload?.room;
-      const userId = payload?.userId || socket.user?.id;
-      handleLeaveRoom(io, socket, { roomId, userId });
+      const authId = socket.user?.id ? String(socket.user.id) : null;
+      handleLeaveRoom(io, socket, { roomId, userId: authId });
     });
 
     registerChatHandlers(io, socket);

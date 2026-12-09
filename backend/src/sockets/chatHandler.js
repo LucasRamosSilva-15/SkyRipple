@@ -1,6 +1,7 @@
 const { createClient } = require('@supabase/supabase-js');
 const { Message } = require('../models');
 const { validateAttachment } = require('../utils/attachments');
+const { verifySocketRoomAccess } = require('./presence');
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -18,8 +19,13 @@ const messageRateLimits = new Map();
 const registerChatHandlers = (io, socket) => {
   socket.on('send_message', async (data) => {
     console.log('[DEBUG] Recebido send_message:', data);
-    const { room, userId, userName, sender_name, content, imageUrl, attachment } = data;
-    const authorName = userName || sender_name || data.author || data.user?.displayName || data.user?.name;
+    const { room, userName, sender_name, content, imageUrl, attachment } = data || {};
+    const userId = socket.user?.id ? String(socket.user.id) : null;
+    if (!userId) {
+      socket.emit('message_error', { error: 'Usuário não autenticado.' });
+      return;
+    }
+    const authorName = socket.user?.displayName || userName || sender_name || data?.author || data?.user?.displayName || data?.user?.name;
     let validAttachment = null;
     try {
       validAttachment = validateAttachment(attachment);
@@ -30,6 +36,17 @@ const registerChatHandlers = (io, socket) => {
 
     if (!room || (!content && !imageUrl && !validAttachment)) {
       console.log('[DEBUG] send_message ignorado por falta de dados (room, content ou imageUrl)');
+      return;
+    }
+
+    try {
+      const access = await verifySocketRoomAccess(room, userId);
+      if (!access.allowed) {
+        socket.emit('message_error', { error: access.reason });
+        return;
+      }
+    } catch {
+      socket.emit('message_error', { error: 'Não foi possível validar acesso à sala.' });
       return;
     }
 

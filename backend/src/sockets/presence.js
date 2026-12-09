@@ -1,5 +1,39 @@
+const RoomRepository = require('../repositories/RoomRepository');
+const RoomMemberRepository = require('../repositories/RoomMemberRepository');
+const DirectRepository = require('../repositories/DirectRepository');
+
 const roomPresence = new Map();
 const globalOnlineUsers = new Map();
+
+const verifySocketRoomAccess = async (roomId, authUserId) => {
+  if (!roomId || !authUserId) {
+    return { allowed: false, reason: 'Sala ou usuário não autenticado.' };
+  }
+
+  const room = await RoomRepository.findById(roomId);
+  if (room) {
+    const isOwner = room.owner_id === authUserId || room.created_by === authUserId;
+    const member = await RoomMemberRepository.findByRoomAndUser(roomId, authUserId);
+    if (!isOwner && !member) {
+      return { allowed: false, reason: 'Sem permissão para acessar esta sala.' };
+    }
+    return { allowed: true, type: 'room' };
+  }
+
+  const conv = await DirectRepository.findConversationById(roomId);
+  if (conv) {
+    if (conv.user1_id !== authUserId && conv.user2_id !== authUserId) {
+      return { allowed: false, reason: 'Sem permissão para acessar esta conversa.' };
+    }
+    return { allowed: true, type: 'direct' };
+  }
+
+  if (String(roomId).startsWith('privado-') && String(roomId).includes(String(authUserId))) {
+    return { allowed: true, type: 'private_local' };
+  }
+
+  return { allowed: false, reason: 'Sala não encontrada ou sem permissão.' };
+};
 
 const getOnlineUserIds = () => Array.from(globalOnlineUsers.keys()).map(String);
 
@@ -60,9 +94,26 @@ const handleUserConnect = (io, socket) => {
   }
 };
 
-const handleJoinRoom = (io, socket, { roomId, user }) => {
-  if (!roomId || !user || !user.id) return;
-  const uid = String(user.id);
+const handleJoinRoom = async (io, socket, { roomId, user }) => {
+  const uid = socket.user?.id ? String(socket.user.id) : null;
+  if (!roomId || !uid) {
+    socket.emit('room_error', { roomId, error: 'Usuário não autenticado.' });
+    return;
+  }
+
+  try {
+    const access = await verifySocketRoomAccess(roomId, uid);
+    if (!access.allowed) {
+      socket.emit('room_error', { roomId, error: access.reason });
+      socket.emit('error', { message: access.reason });
+      return;
+    }
+  } catch {
+    const msg = 'Não foi possível validar acesso à sala.';
+    socket.emit('room_error', { roomId, error: msg });
+    socket.emit('error', { message: msg });
+    return;
+  }
 
   socket.join(roomId);
   socket.join(`user_${uid}`);
@@ -146,5 +197,6 @@ module.exports = {
   handleUserConnect,
   handleJoinRoom,
   handleLeaveRoom,
-  handleUserDisconnect
+  handleUserDisconnect,
+  verifySocketRoomAccess
 };

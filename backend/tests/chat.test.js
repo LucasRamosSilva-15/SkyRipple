@@ -9,16 +9,39 @@ jest.mock('@supabase/supabase-js', () => ({
 
 const request = require('supertest');
 const { app, server } = require('../server');
+const { sequelize, User, Room, RoomMember } = require('../src/models');
 const ioClient = require('socket.io-client');
 const jwt = require('jsonwebtoken');
 
 let socket;
 let mockToken;
 
-beforeAll((done) => {
-  server.listen(3005, () => {
-    mockToken = jwt.sign({ id: 'test_user_id', name: 'Test User' }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '1h' });
-    done();
+beforeAll(async () => {
+  await sequelize.sync({ force: true });
+  await User.create({
+    id: 'test_user_id',
+    email: 'test_socket@example.com',
+    password: 'hashed_password',
+    displayName: 'Test User'
+  });
+  await Room.create({
+    id: 'test_room',
+    name: 'Test Room',
+    type: 'public',
+    owner_id: 'test_user_id',
+    created_by: 'test_user_id'
+  });
+  await RoomMember.create({
+    room_id: 'test_room',
+    user_id: 'test_user_id',
+    role: 'owner'
+  });
+
+  await new Promise((resolve) => {
+    server.listen(3005, () => {
+      mockToken = jwt.sign({ id: 'test_user_id', name: 'Test User', displayName: 'Test User' }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '1h' });
+      resolve();
+    });
   });
 });
 

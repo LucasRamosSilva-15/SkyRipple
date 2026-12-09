@@ -1,7 +1,7 @@
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
-const { sequelize, User, Room, Message, DirectConversation, DirectMessage } = require('../src/models');
+const { sequelize, User, Room, RoomMember, Message, DirectConversation, DirectMessage } = require('../src/models');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_dev';
 
@@ -35,7 +35,13 @@ describe('Delta Sync (since) — Salas e Directs', () => {
       name: 'Sala Delta',
       description: 'Testes since',
       category: 'Geral',
-      owner_id: userA.id
+      owner_id: userA.id,
+      created_by: userA.id
+    });
+    await RoomMember.create({
+      room_id: room.id,
+      user_id: userA.id,
+      role: 'owner'
     });
 
     conv = await DirectConversation.create({

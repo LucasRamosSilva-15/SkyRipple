@@ -220,6 +220,9 @@ class RoomService {
         roomName: room.name,
         reason: reason || 'Você foi removido desta sala pela moderação'
       });
+      if (typeof global.io.in === 'function') {
+        global.io.in(`user_${targetUserId}`).socketsLeave(roomId);
+      }
     }
 
     logSecurityEvent({
