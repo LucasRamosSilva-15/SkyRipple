@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { socket } from '../services/socket';
 import { getAuthToken } from '../services/api';
+import { formatNotificationPreview, isRoomOrDirectActive } from '../utils/notificationFormat';
 
 const NotificationContext = createContext();
 
@@ -70,17 +71,32 @@ export function NotificationProvider({ children }) {
     }
   }, [notifications]);
 
+  const recentEventIdsRef = useRef(new Set());
+
+  const markSeenEvent = useCallback((key) => {
+    if (!key) return false;
+    const set = recentEventIdsRef.current;
+    if (set.has(key)) return true;
+    set.add(key);
+    if (set.size > 200) {
+      const oldest = set.values().next().value;
+      set.delete(oldest);
+    }
+    return false;
+  }, []);
+
   const addNotification = useCallback((notif) => {
+    const rawDesc = notif.desc || notif.content || '';
     const item = {
       id: notif.id || 'notif_' + Date.now(),
       title: notif.title || 'Nova Notificação',
-      desc: notif.desc || notif.content || '',
+      desc: formatNotificationPreview(rawDesc),
       time: notif.time || 'Agora',
       read: false,
       link: notif.link || '/rooms'
     };
 
-    setNotifications(prev => [item, ...prev]);
+    setNotifications(prev => [item, ...prev.filter(n => n.id !== item.id)].slice(0, 50));
 
     const soundEnabled = localStorage.getItem('chat_soundEnabled') !== 'false';
     if (soundEnabled) {
@@ -100,15 +116,45 @@ export function NotificationProvider({ children }) {
 
   useEffect(() => {
     const handleNewMessage = (msg) => {
-      const currentUserId = localStorage.getItem('chat_uniqueUserId');
-      if (msg.userId && msg.userId !== currentUserId) {
+      if (!msg) return;
+      const currentUserId = localStorage.getItem('chat_userId') || localStorage.getItem('chat_uniqueUserId');
+      const senderId = msg.user_id || msg.sender_id || msg.senderId || msg.userId;
+      if (senderId && currentUserId && String(senderId) === String(currentUserId)) return;
+
+      const msgId = msg.id || msg.messageId || msg.tempId;
+      if (msgId && markSeenEvent(`msg:${msgId}`)) return;
+
+      const convId = msg.conversationId || msg.conversation_id || (msg.isDirect ? msg.room : null);
+      const roomId = convId ? null : (msg.room_id || msg.roomId || msg.room);
+
+      if (isRoomOrDirectActive({ roomId, conversationId: convId, senderId })) return;
+
+      const rawContent = msg.content ?? msg.text ?? '';
+      const sanitized = formatNotificationPreview(rawContent);
+      const preview = sanitized
+        ? sanitized
+        : (msg.attachment ? 'Enviou um anexo' : 'Enviou uma mídia');
+      const senderName = msg.user_name || msg.sender_name || msg.sender || msg.author || 'Usuário';
+
+      if (convId) {
         addNotification({
-          title: `Nova mensagem em #${msg.room || 'Geral'}`,
-          desc: `${msg.sender || 'Usuário'}: ${msg.text?.slice(0, 50) || 'Enviou uma mídia'}`,
+          id: msgId ? `msg_${msgId}` : undefined,
+          title: `Nova mensagem de ${senderName}`,
+          desc: preview.slice(0, 65),
           time: 'Agora',
-          link: `/chat?room=${encodeURIComponent(msg.room || 'Geral')}`
+          link: `/directs?conv=${encodeURIComponent(convId)}`
         });
+        return;
       }
+
+      const targetRoom = roomId || 'Geral';
+      addNotification({
+        id: msgId ? `msg_${msgId}` : undefined,
+        title: `Nova mensagem em #${targetRoom}`,
+        desc: `${senderName}: ${preview.slice(0, 50)}`,
+        time: 'Agora',
+        link: `/chat?room=${encodeURIComponent(targetRoom)}`
+      });
     };
 
     socket.on('receive_message', handleNewMessage);
@@ -118,7 +164,7 @@ export function NotificationProvider({ children }) {
       socket.off('receive_message', handleNewMessage);
       socket.off('chat_message', handleNewMessage);
     };
-  }, [addNotification]);
+  }, [addNotification, markSeenEvent]);
 
   useEffect(() => {
     const resetNotifications = () => {

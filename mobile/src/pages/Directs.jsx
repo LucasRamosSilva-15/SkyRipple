@@ -452,8 +452,27 @@ export default function MobileDirects({ onOpenNotifications, unreadCount = 0, on
     selectedConvRef.current = selectedConv;
     setE2eeBlockedError(null);
     onChatOpenChange?.(Boolean(selectedConv));
+    try {
+      if (selectedConv?.id) {
+        sessionStorage.setItem('skyripple_active_direct_conv', String(selectedConv.id));
+        if (selectedConv.partnerId) {
+          sessionStorage.setItem('skyripple_active_direct_partner', String(selectedConv.partnerId));
+        } else {
+          sessionStorage.removeItem('skyripple_active_direct_partner');
+        }
+      } else {
+        sessionStorage.removeItem('skyripple_active_direct_conv');
+        sessionStorage.removeItem('skyripple_active_direct_partner');
+      }
+    } catch {
+    }
     return () => {
       onChatOpenChange?.(false);
+      try {
+        sessionStorage.removeItem('skyripple_active_direct_conv');
+        sessionStorage.removeItem('skyripple_active_direct_partner');
+      } catch {
+      }
     };
   }, [selectedConv, onChatOpenChange]);
 

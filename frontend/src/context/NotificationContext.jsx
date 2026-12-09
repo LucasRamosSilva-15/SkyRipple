@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { socket } from '../socket';
 import { apiRequest, getAuthToken } from '../services/api';
 import { useChatSettings } from './ChatSettingsContext';
 import { playNotificationChime } from '../utils/sound';
+import { formatNotificationPreview, isRoomOrDirectActive } from '../utils/notificationFormat';
 
 const NotificationContext = createContext();
 
@@ -45,7 +46,7 @@ const mapNotification = (item) => ({
     id: item.id,
     type: item.type || 'system',
     title: item.title || 'Nova Notificação',
-    content: item.content || item.message || '',
+    content: formatNotificationPreview(item.content || item.message || ''),
     time: item.created_at || item.createdAt || item.time || new Date().toISOString(),
     read: Boolean(item.read),
     link: item.link || null,
@@ -71,6 +72,19 @@ export const NotificationProvider = ({ children }) => {
     });
 
     const [toasts, setToasts] = useState([]);
+    const recentEventIdsRef = useRef(new Set());
+
+    const markSeenEvent = useCallback((key) => {
+        if (!key) return false;
+        const set = recentEventIdsRef.current;
+        if (set.has(key)) return true;
+        set.add(key);
+        if (set.size > 200) {
+            const oldest = set.values().next().value;
+            set.delete(oldest);
+        }
+        return false;
+    }, []);
 
     useEffect(() => {
         try {
@@ -264,7 +278,30 @@ export const NotificationProvider = ({ children }) => {
 
         const handleServerNotification = (notif) => {
             if (!notif) return;
+            if (notif.id && markSeenEvent(`notif:${notif.id}`)) return;
+
+            let targetRoomId = null;
+            let targetConvId = null;
+            if (notif.link) {
+                try {
+                    const parsedUrl = new URL(notif.link, window.location.origin);
+                    if (parsedUrl.pathname.startsWith('/chat')) {
+                        targetRoomId = parsedUrl.searchParams.get('room');
+                    } else if (parsedUrl.pathname.startsWith('/directs')) {
+                        targetConvId = parsedUrl.searchParams.get('conv');
+                    }
+                } catch {
+                }
+            }
+
             const formatted = mapNotification(notif);
+            const isActiveContext = isRoomOrDirectActive({
+                roomId: targetRoomId,
+                conversationId: targetConvId
+            });
+
+            if (isActiveContext) return;
+
             setNotifications(prev => {
                 if (prev.some(n => n.id === formatted.id)) return prev;
                 return [formatted, ...prev].slice(0, 50);
@@ -282,32 +319,64 @@ export const NotificationProvider = ({ children }) => {
         socket.on('new_notification', handleServerNotification);
 
         const handlePrivateInvite = (invite) => {
-            if (invite && invite.from) {
-                addNotification({
-                    type: 'invite',
-                    title: 'Convite para Chat Privado',
-                    content: `${invite.from} quer conversar com você em privado.`,
-                    link: `/chat?room=${invite.room}`
-                });
-            }
+            if (!invite || !invite.from) return;
+            const inviteKey = `invite:${invite.id || ''}:${invite.room || ''}:${invite.from}`;
+            if (markSeenEvent(inviteKey)) return;
+
+            addNotification({
+                type: 'invite',
+                title: 'Convite para Chat Privado',
+                content: `${invite.from} quer conversar com você em privado.`,
+                link: `/chat?room=${encodeURIComponent(invite.room || '')}`,
+                skipServer: true
+            });
         };
         socket.on('private_invite', handlePrivateInvite);
+        socket.on('receive_private_invite', handlePrivateInvite);
 
         const handleReceiveMessage = (msg) => {
-            const currentUserId = localStorage.getItem('chat_uniqueUserId');
-            if (!msg || msg.user_id === currentUserId) return;
-            const currentPath = window.location.pathname;
-            const currentSearch = new URLSearchParams(window.location.search);
-            const currentRoom = currentSearch.get('room');
+            if (!msg) return;
+            const currentUserId = localStorage.getItem('chat_userId') || localStorage.getItem('chat_uniqueUserId');
+            const senderId = msg.user_id || msg.sender_id || msg.senderId || msg.userId;
+            if (senderId && currentUserId && String(senderId) === String(currentUserId)) return;
 
-            if (currentPath !== '/chat' || currentRoom !== msg.room_id) {
+            const msgId = msg.id || msg.messageId || msg.tempId;
+            if (msgId && markSeenEvent(`msg:${msgId}`)) return;
+
+            const convId = msg.conversationId || msg.conversation_id || (msg.isDirect ? msg.room : null);
+            const roomId = convId ? null : (msg.room_id || msg.roomId || msg.room);
+
+            if (isRoomOrDirectActive({ roomId, conversationId: convId, senderId })) return;
+
+            const rawContent = msg.content ?? msg.text ?? '';
+            const sanitized = formatNotificationPreview(rawContent);
+            const preview = sanitized
+                ? sanitized
+                : (msg.attachment ? 'Enviou um anexo' : 'Enviou uma mídia');
+            const senderName = msg.user_name || msg.sender_name || msg.sender || msg.author || 'Alguém';
+
+            if (convId) {
                 addNotification({
+                    id: msgId ? `msg_${msgId}` : undefined,
                     type: 'message',
-                    title: `Nova mensagem em #${msg.room_id || 'sala'}`,
-                    content: `${msg.user_name || 'Alguém'}: ${msg.content ? (msg.content.length > 55 ? msg.content.substring(0, 55) + '...' : msg.content) : 'Enviou uma imagem'}`,
-                    link: `/chat?room=${msg.room_id}`
+                    title: `Nova mensagem de ${senderName}`,
+                    content: preview.length > 65 ? preview.substring(0, 65) + '...' : preview,
+                    link: `/directs?conv=${encodeURIComponent(convId)}`,
+                    skipServer: true
                 });
+                return;
             }
+
+            if (!roomId) return;
+
+            addNotification({
+                id: msgId ? `msg_${msgId}` : undefined,
+                type: 'message',
+                title: `Nova mensagem em #${roomId}`,
+                content: `${senderName}: ${preview.length > 55 ? preview.substring(0, 55) + '...' : preview}`,
+                link: `/chat?room=${encodeURIComponent(roomId)}`,
+                skipServer: true
+            });
         };
         socket.on('receive_message', handleReceiveMessage);
 
@@ -315,9 +384,10 @@ export const NotificationProvider = ({ children }) => {
             window.removeEventListener('skyripple:notification', handleCustomNotify);
             socket.off('new_notification', handleServerNotification);
             socket.off('private_invite', handlePrivateInvite);
+            socket.off('receive_private_invite', handlePrivateInvite);
             socket.off('receive_message', handleReceiveMessage);
         };
-    }, [addNotification, soundEnabled, toastsEnabled]);
+    }, [addNotification, soundEnabled, toastsEnabled, markSeenEvent]);
 
     return (
         <NotificationContext.Provider

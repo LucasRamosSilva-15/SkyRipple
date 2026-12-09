@@ -348,6 +348,19 @@ const Directs = () => {
 
         loadInitialData();
 
+        const targetConvId = searchParams.get('conv');
+        if (targetConvId) {
+            try {
+                const stored = localStorage.getItem('chat_direct_conversations');
+                const list = stored ? JSON.parse(stored) : [];
+                const foundById = list.find(c => String(c.id) === String(targetConvId));
+                if (foundById) {
+                    setSelectedConv(foundById);
+                }
+            } catch {
+            }
+        }
+
         const targetUser = searchParams.get('user');
         if (targetUser) {
             const stored = localStorage.getItem('chat_direct_conversations');
@@ -378,6 +391,28 @@ const Directs = () => {
     const selectedConvRef = useRef(selectedConv);
     useEffect(() => {
         selectedConvRef.current = selectedConv;
+        try {
+            if (selectedConv?.id) {
+                sessionStorage.setItem('skyripple_active_direct_conv', String(selectedConv.id));
+                const peerId = peerIdOf(selectedConv);
+                if (peerId) {
+                    sessionStorage.setItem('skyripple_active_direct_partner', String(peerId));
+                } else {
+                    sessionStorage.removeItem('skyripple_active_direct_partner');
+                }
+            } else {
+                sessionStorage.removeItem('skyripple_active_direct_conv');
+                sessionStorage.removeItem('skyripple_active_direct_partner');
+            }
+        } catch {
+        }
+        return () => {
+            try {
+                sessionStorage.removeItem('skyripple_active_direct_conv');
+                sessionStorage.removeItem('skyripple_active_direct_partner');
+            } catch {
+            }
+        };
     }, [selectedConv]);
 
     const mapServerMessage = (msg, convName) => {
