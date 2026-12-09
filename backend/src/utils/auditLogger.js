@@ -63,15 +63,6 @@ const logSecurityEvent = ({
     auditLogBuffer.shift();
   }
 
-  if (process.env.NODE_ENV !== 'test' || process.env.DEBUG_AUDIT === 'true') {
-    const logLine = `[AUDIT_LOG] [${event.level}] ${event.timestamp} - ${event.eventType} | Status: ${event.status} | Actor: ${event.actor.id} (${event.actor.role}) | IP: ${event.ip} | Action: ${event.action}`;
-    if (level === 'ERROR' || level === 'SECURITY') {
-      console.warn(logLine);
-    } else {
-      console.log(logLine);
-    }
-  }
-
   return event;
 };
 
