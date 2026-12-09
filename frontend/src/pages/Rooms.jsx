@@ -249,6 +249,8 @@ const Rooms = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterCategory, setFilterCategory] = useState('Todas');
+    const [currentPage, setCurrentPage] = useState(1);
+    const ROOMS_PER_PAGE = 10;
     const [favorites, setFavorites] = useState([]);
     const [stats, setStats] = useState({ total_users: 0, active_rooms: 0, pending_reports: 0, active_bans: 0 });
 
@@ -421,10 +423,11 @@ const Rooms = () => {
             navigate(`/chat?room=${roomParam}`);
         } catch (error) {
             console.error("Erro ao criar sala:", error);
+            setIsModalOpen(false);
             if (error.message && error.message.includes('Você já criou uma sala com esse nome')) {
-                alert("Você já criou uma sala com esse nome.");
+                setRoomsError("Você já criou uma sala com esse nome.");
             } else {
-                alert("Erro ao criar sala: " + error.message);
+                setRoomsError("Erro ao criar sala: " + (error.message || "Erro desconhecido"));
             }
         } finally {
             setIsCreatingRoom(false);
@@ -446,6 +449,17 @@ const Rooms = () => {
         if (!aFav && bFav) return 1;
         return 0;
     });
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, filterCategory]);
+
+    const totalPages = Math.max(1, Math.ceil(sortedRooms.length / ROOMS_PER_PAGE));
+    const safePage = Math.min(currentPage, totalPages);
+    const startIndex = (safePage - 1) * ROOMS_PER_PAGE;
+    const paginatedRooms = sortedRooms.slice(startIndex, startIndex + ROOMS_PER_PAGE);
+    const startDisplay = sortedRooms.length === 0 ? 0 : startIndex + 1;
+    const endDisplay = Math.min(startIndex + ROOMS_PER_PAGE, sortedRooms.length);
 
     const toggleFavorite = (roomParam) => {
         setFavorites(prev => {
@@ -571,6 +585,23 @@ const Rooms = () => {
                     ))}
                 </div>
 
+                {roomsError && (
+                    <div
+                        role="alert"
+                        aria-live="polite"
+                        className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm font-medium"
+                    >
+                        <span>{roomsError}</span>
+                        <button
+                            type="button"
+                            onClick={() => setRoomsError("")}
+                            className="text-xs font-semibold px-2 py-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors"
+                        >
+                            Fechar
+                        </button>
+                    </div>
+                )}
+
                 <div className="skeuo-card p-0 overflow-hidden">
                     <div className="flex flex-col md:flex-row justify-between items-center p-6 md:px-8 md:py-6 gap-4 border-b border-[#d2d2d7]/50 dark:border-white/5">
                         <h2 className="text-[22px] font-semibold text-[#1d1d1f] dark:text-slate-50">Diretório de Salas</h2>
@@ -595,7 +626,7 @@ const Rooms = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {sortedRooms.map((room) => (
+                                {paginatedRooms.map((room) => (
                                     <RoomRow
                                         key={room.roomParam}
                                         room={room}
@@ -618,25 +649,38 @@ const Rooms = () => {
                     </div>
 
                     <div className="p-6 flex items-center justify-between text-sm bg-black/[0.02] border-t border-[#d2d2d7]/50 text-[#86868b] dark:bg-white/[0.02] dark:border-white/5 dark:text-[#94a3b8]">
-                        <div>Mostrando 1 a {filteredRooms.length} de {allRooms.length} salas</div>
+                        <div>Mostrando {startDisplay} a {endDisplay} de {sortedRooms.length} salas</div>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
-                                disabled
-                                className="btn-secondary-glossy !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-semibold text-slate-400 opacity-60 rounded-lg cursor-not-allowed"
+                                aria-label="Página anterior"
+                                disabled={safePage <= 1}
+                                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                                className="btn-secondary-glossy !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-semibold rounded-lg disabled:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <FaArrowLeft size={12} />
                             </button>
+                            {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                                <button
+                                    key={pageNum}
+                                    type="button"
+                                    onClick={() => setCurrentPage(pageNum)}
+                                    aria-current={pageNum === safePage ? 'page' : undefined}
+                                    className={
+                                        pageNum === safePage
+                                            ? "skeuo-btn-primary !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-bold text-white rounded-lg shadow-sm"
+                                            : "btn-secondary-glossy !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300"
+                                    }
+                                >
+                                    {pageNum}
+                                </button>
+                            ))}
                             <button
                                 type="button"
-                                className="skeuo-btn-primary !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-bold text-white rounded-lg shadow-sm"
-                            >
-                                1
-                            </button>
-                            <button
-                                type="button"
-                                disabled
-                                className="btn-secondary-glossy !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-semibold text-slate-400 opacity-60 rounded-lg cursor-not-allowed"
+                                aria-label="Próxima página"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                                className="btn-secondary-glossy !w-8 !h-8 !p-0 flex items-center justify-center text-xs font-semibold rounded-lg disabled:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <FaArrowRight size={12} />
                             </button>

@@ -25,15 +25,13 @@ class RoomService {
 
   async getAllRooms() {
     const rooms = await RoomRepository.findAll();
-    const roomsWithCount = [];
-    for (const room of rooms) {
-      const count = await RoomMemberRepository.countMembers(room.id);
-      roomsWithCount.push({
-        ...room.toJSON(),
-        members_count: count
-      });
-    }
-    return roomsWithCount;
+    const roomIds = rooms.map(room => room.id);
+    const countsByRoom = await RoomMemberRepository.countMembersByRooms(roomIds);
+
+    return rooms.map(room => ({
+      ...room.toJSON(),
+      members_count: countsByRoom[room.id] || 0
+    }));
   }
 
   async getRoomById(id, userId = null) {

@@ -1,3 +1,4 @@
+const { fn, col } = require('sequelize');
 const { RoomMember, User } = require('../models');
 
 class RoomMemberRepository {
@@ -26,6 +27,28 @@ class RoomMemberRepository {
 
   async countMembers(roomId) {
     return await RoomMember.count({ where: { room_id: roomId } });
+  }
+
+  async countMembersByRooms(roomIds) {
+    if (!Array.isArray(roomIds) || roomIds.length === 0) {
+      return {};
+    }
+
+    const rows = await RoomMember.findAll({
+      attributes: [
+        'room_id',
+        [fn('COUNT', col('room_id')), 'memberCount']
+      ],
+      where: { room_id: roomIds },
+      group: ['room_id'],
+      raw: true
+    });
+
+    const counts = {};
+    for (const row of rows) {
+      counts[row.room_id] = Number(row.memberCount) || 0;
+    }
+    return counts;
   }
 
   async getMembersByRoom(roomId) {

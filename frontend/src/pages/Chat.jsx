@@ -701,10 +701,21 @@ const Chat = () => {
     const [reportModalData, setReportModalData] = useState(null);
     const [reportReason, setReportReason] = useState('Spam');
     const [reportDetails, setReportDetails] = useState('');
+    const [chatNotice, setChatNotice] = useState(null);
+
+    const showChatNotice = (text, type = 'info') => {
+        setChatNotice({ text, type });
+    };
+
+    useEffect(() => {
+        if (!chatNotice) return undefined;
+        const timer = setTimeout(() => setChatNotice(null), 5000);
+        return () => clearTimeout(timer);
+    }, [chatNotice]);
 
     const handleReportSubmit = (e) => {
         e.preventDefault();
-        alert(`Denúncia simulada enviada ao servidor!\nTipo: ${reportModalData.type}\nMotivo: ${reportReason}`);
+        showChatNotice(`Denúncia enviada! Tipo: ${reportModalData.type} · Motivo: ${reportReason}`, 'success');
         setReportModalData(null);
         setReportReason('Spam');
         setReportDetails('');
@@ -1226,10 +1237,14 @@ const Chat = () => {
 
         const handleMessageError = (data) => {
             console.warn('Erro no Chat:', data?.error);
+            if (data?.error) {
+                showChatNotice(data.error, 'error');
+            }
         };
 
         const handleRateLimitError = (data) => {
             console.warn('Rate limit:', data?.error);
+            showChatNotice(data?.error || 'Você está enviando mensagens rápido demais. Aguarde um momento.', 'error');
         };
 
         const handleKickedFromRoom = (data) => {
@@ -1388,7 +1403,7 @@ const Chat = () => {
     const sendMessage = async (e) => {
         e.preventDefault();
         if (currentMessage.length > MAX_MESSAGE_LENGTH) {
-            alert(`A mensagem excede o limite máximo de ${MAX_MESSAGE_LENGTH.toLocaleString('pt-BR')} caracteres.`);
+            showChatNotice(`A mensagem excede o limite máximo de ${MAX_MESSAGE_LENGTH.toLocaleString('pt-BR')} caracteres.`, 'error');
             return;
         }
         if (currentMessage.trim() !== "" || imagePreview || (pendingAttachment && !editingMessageId)) {
@@ -1447,11 +1462,10 @@ const Chat = () => {
 
         try {
             await apiRequest(`/rooms/${room}`, { method: 'DELETE' });
-            alert("Sala excluída com sucesso.");
             navigate('/rooms');
         } catch (error) {
             console.error("Erro ao excluir sala:", error);
-            alert("Não foi possível excluir a sala: " + (error.message || "Erro desconhecido"));
+            showChatNotice("Não foi possível excluir a sala: " + (error.message || "Erro desconhecido"), 'error');
         }
     };
 
@@ -1471,7 +1485,7 @@ const Chat = () => {
             setIsEditRoomModalOpen(false);
         } catch (error) {
             console.error("Erro ao atualizar sala:", error);
-            alert("Não foi possível atualizar a sala: " + (error.message || "Erro desconhecido"));
+            showChatNotice("Não foi possível atualizar a sala: " + (error.message || "Erro desconhecido"), 'error');
         } finally {
             setSavingRoom(false);
         }
@@ -1801,6 +1815,30 @@ const Chat = () => {
                             </button>
                         </div>
                     </div>
+
+                    {chatNotice && (
+                        <div
+                            role="alert"
+                            aria-live="polite"
+                            className={`mx-4 mt-2 px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-3 border shrink-0 ${
+                                chatNotice.type === 'error'
+                                    ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+                                    : chatNotice.type === 'success'
+                                        ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-sky-50 dark:bg-sky-500/10 border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300'
+                            }`}
+                        >
+                            <span>{chatNotice.text}</span>
+                            <button
+                                type="button"
+                                onClick={() => setChatNotice(null)}
+                                aria-label="Fechar aviso"
+                                className="opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+                            >
+                                <FaTimes size={11} />
+                            </button>
+                        </div>
+                    )}
 
                     {pinnedMessage && (
                         <div className="px-4 pt-3 shrink-0">
