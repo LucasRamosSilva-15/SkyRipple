@@ -1,14 +1,19 @@
 const NotificationRepository = require('../repositories/NotificationRepository');
 
 class NotificationService {
-  async getUserNotifications(userId) {
+  async getUserNotifications(userId, { limit = 50, offset = 0 } = {}) {
     if (!userId) {
       throw new Error('ID do usuário é obrigatório.');
     }
 
-    let notifications = await NotificationRepository.findByUserId(userId);
+    const parsedLimit = Number(limit);
+    const parsedOffset = Number(offset);
+    const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 100) : 50;
+    const safeOffset = Number.isFinite(parsedOffset) ? Math.max(Math.trunc(parsedOffset), 0) : 0;
 
-    if (notifications.length === 0) {
+    let notifications = await NotificationRepository.findByUserId(userId, safeLimit, safeOffset);
+
+    if (safeOffset === 0 && notifications.length === 0) {
       const seeded = [
         {
           user_id: userId,
@@ -40,7 +45,7 @@ class NotificationService {
         await NotificationRepository.create(item);
       }
 
-      notifications = await NotificationRepository.findByUserId(userId);
+      notifications = await NotificationRepository.findByUserId(userId, safeLimit, safeOffset);
     }
 
     return notifications.map(n => ({
@@ -97,6 +102,9 @@ class NotificationService {
     if (!id) {
       throw new Error('ID da notificação é obrigatório.');
     }
+    if (!userId) {
+      throw new Error('ID do usuário é obrigatório.');
+    }
     const updated = await NotificationRepository.markAsRead(id, userId);
     if (!updated) {
       throw new Error('Notificação não encontrada.');
@@ -116,8 +124,14 @@ class NotificationService {
     if (!id) {
       throw new Error('ID da notificação é obrigatório.');
     }
+    if (!userId) {
+      throw new Error('ID do usuário é obrigatório.');
+    }
     const count = await NotificationRepository.delete(id, userId);
-    return { success: count > 0 };
+    if (count === 0) {
+      throw new Error('Notificação não encontrada.');
+    }
+    return { success: true, id };
   }
 
   async clearAll(userId) {

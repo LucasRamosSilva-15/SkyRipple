@@ -2,20 +2,14 @@ const { Op } = require('sequelize');
 const { Notification, User } = require('../models');
 
 class NotificationRepository {
-  async findByUserId(userId, limit = 50) {
-    const whereClause = userId
-      ? {
-        [Op.or]: [
-          { user_id: userId },
-          { user_id: null }
-        ]
-      }
-      : { user_id: null };
+  async findByUserId(userId, limit = 50, offset = 0) {
+    if (!userId) return [];
 
     return await Notification.findAll({
-      where: whereClause,
+      where: { user_id: userId },
       order: [['created_at', 'DESC']],
-      limit
+      limit,
+      offset
     });
   }
 
@@ -28,51 +22,38 @@ class NotificationRepository {
   }
 
   async markAsRead(id, userId) {
-    const whereClause = userId
-      ? {
-        id,
-        [Op.or]: [{ user_id: userId }, { user_id: null }]
-      }
-      : { id };
+    if (!id || !userId) return null;
 
-    const notif = await Notification.findOne({ where: whereClause });
+    const notif = await Notification.findOne({
+      where: { id, user_id: userId }
+    });
     if (!notif) return null;
     return await notif.update({ read: true });
   }
 
   async markAllAsRead(userId) {
-    const whereClause = userId
-      ? {
-        [Op.or]: [{ user_id: userId }, { user_id: null }],
-        read: false
-      }
-      : { read: false };
+    if (!userId) return [0];
 
     return await Notification.update(
       { read: true },
-      { where: whereClause }
+      { where: { user_id: userId, read: false } }
     );
   }
 
   async delete(id, userId) {
-    const whereClause = userId
-      ? {
-        id,
-        [Op.or]: [{ user_id: userId }, { user_id: null }]
-      }
-      : { id };
+    if (!id || !userId) return 0;
 
-    return await Notification.destroy({ where: whereClause });
+    return await Notification.destroy({
+      where: { id, user_id: userId }
+    });
   }
 
   async clearAll(userId) {
-    const whereClause = userId
-      ? {
-        [Op.or]: [{ user_id: userId }, { user_id: null }]
-      }
-      : {};
+    if (!userId) return 0;
 
-    return await Notification.destroy({ where: whereClause });
+    return await Notification.destroy({
+      where: { user_id: userId }
+    });
   }
 }
 

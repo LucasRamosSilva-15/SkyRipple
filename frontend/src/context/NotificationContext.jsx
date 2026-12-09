@@ -45,8 +45,8 @@ const mapNotification = (item) => ({
     id: item.id,
     type: item.type || 'system',
     title: item.title || 'Nova Notificação',
-    content: item.content || '',
-    time: item.created_at || item.time || new Date().toISOString(),
+    content: item.content || item.message || '',
+    time: item.created_at || item.createdAt || item.time || new Date().toISOString(),
     read: Boolean(item.read),
     link: item.link || null,
     data: item.data || null
@@ -89,8 +89,11 @@ export const NotificationProvider = ({ children }) => {
         if (!token) return;
         try {
             const res = await apiRequest('/notifications');
-            if (res && Array.isArray(res.notifications)) {
-                setNotifications(res.notifications.map(mapNotification));
+            const list = Array.isArray(res)
+                ? res
+                : (Array.isArray(res?.notifications) ? res.notifications : null);
+            if (list) {
+                setNotifications(list.map(mapNotification));
             }
         } catch (e) {
             console.error('Erro ao buscar notificações do servidor:', e);
@@ -173,8 +176,9 @@ export const NotificationProvider = ({ children }) => {
                     data: newNotif.data
                 })
             }).then(res => {
-                if (res && res.notification) {
-                    const serverNotif = mapNotification(res.notification);
+                const rawServerNotif = res?.notification || (res?.id ? res : null);
+                if (rawServerNotif) {
+                    const serverNotif = mapNotification(rawServerNotif);
                     setNotifications(prev => prev.map(n => n.id === newNotif.id ? serverNotif : n));
                 }
             }).catch(() => {});

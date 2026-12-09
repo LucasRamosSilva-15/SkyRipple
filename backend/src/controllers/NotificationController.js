@@ -4,7 +4,8 @@ const { handleError } = require('./errorHandler');
 class NotificationController {
   async list(req, res) {
     try {
-      const notifications = await NotificationService.getUserNotifications(req.userId);
+      const { limit, offset } = req.query || {};
+      const notifications = await NotificationService.getUserNotifications(req.userId, { limit, offset });
       return res.status(200).json(notifications);
     } catch (error) {
       return handleError(res, error);
