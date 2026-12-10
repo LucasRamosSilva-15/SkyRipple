@@ -1,0 +1,3955 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SkyRipple API",
+    "summary": "Plataforma de Salas de Bate-Papo em Tempo Real",
+    "description": "A API RESTful do SkyRipple permite gerenciar usuários, autenticação JWT, criação e participação em salas temáticas, envio e busca de mensagens, canal de denúncias (reports), feedback de produto e operações administrativas avançadas.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Suporte e Engenharia SkyRipple",
+      "url": "https://github.com/LucasRamosSilva-15/WebChat"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://skyripple-9vqr.onrender.com/api",
+      "description": "Servidor de Produção (Render - SkyRipple)"
+    },
+    {
+      "url": "https://webchat-9vqr.onrender.com/api",
+      "description": "Servidor Legado (Render - WebChat)"
+    },
+    {
+      "url": "http://localhost:3001/api",
+      "description": "Ambiente de Desenvolvimento Local"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Registrar novo usuário",
+        "description": "Cria uma nova conta de usuário no sistema com hash seguro de senha via bcrypt e retorna imediatamente o perfil público junto ao token de acesso JWT.",
+        "tags": [
+          "Autenticação"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "example": {
+                "name": "Lucas Ramos",
+                "email": "lucas@example.com",
+                "password": "SenhaSegura@2026"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário registrado e autenticado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSuccessResponse"
+                },
+                "example": {
+                  "user": {
+                    "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "email": "lucas@example.com",
+                    "displayName": "Lucas Ramos",
+                    "name": "Lucas Ramos",
+                    "profilePhoto": null,
+                    "profileDesc": null,
+                    "created_at": "2026-10-14T18:00:00.000Z"
+                  },
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros obrigatórios ausentes ou inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "E-mail e senha são obrigatórios."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito: endereço de e-mail já cadastrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Já existe um usuário com este e-mail."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Autenticar usuário (Login)",
+        "description": "Valida as credenciais (e-mail e senha) e gera um JSON Web Token (JWT) válido por 7 dias para uso nos cabeçalhos de autorização das requisições subsequentes.",
+        "tags": [
+          "Autenticação"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "lucas@example.com",
+                "password": "SenhaSegura@2026"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticação bem-sucedida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSuccessResponse"
+                },
+                "example": {
+                  "user": {
+                    "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "email": "lucas@example.com",
+                    "displayName": "Lucas Ramos",
+                    "name": "Lucas Ramos"
+                  },
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Campos obrigatórios não informados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "E-mail e senha são obrigatórios."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciais incorretas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Credenciais inválidas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/oauth-sync": {
+      "post": {
+        "summary": "Sincronizar usuário via OAuth (Google)",
+        "description": "Recebe as informações do perfil autenticado pelo Supabase OAuth (Google), sincroniza ou cadastra o usuário no banco de dados SkyRipple e gera um token JWT de 7 dias para a sessão da aplicação.",
+        "tags": [
+          "Autenticação"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthSyncRequest"
+              },
+              "example": {
+                "email": "lucas@gmail.com",
+                "name": "Lucas Ramos",
+                "avatar_url": "https://lh3.googleusercontent.com/a/ACg8oc..."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sincronização bem-sucedida e retorno do token JWT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSuccessResponse"
+                },
+                "example": {
+                  "user": {
+                    "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "email": "lucas@gmail.com",
+                    "displayName": "Lucas Ramos",
+                    "name": "Lucas Ramos",
+                    "profilePhoto": "https://lh3.googleusercontent.com/a/ACg8oc...",
+                    "role": "user",
+                    "status": "active"
+                  },
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "E-mail não informado ou inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "E-mail é obrigatório para autenticação via OAuth."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições. Rate limit de autenticação atingido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Muitas tentativas de login. Tente novamente mais tarde."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Obter perfil do usuário autenticado",
+        "description": "Recupera as informações públicas do usuário autenticado a partir do token JWT fornecido no header `Authorization`.",
+        "tags": [
+          "Autenticação"
+        ],
+        "responses": {
+          "200": {
+            "description": "Dados do usuário autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicUser"
+                },
+                "example": {
+                  "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                  "email": "lucas@example.com",
+                  "displayName": "Lucas Ramos",
+                  "name": "Lucas Ramos",
+                  "profilePhoto": "https://storage.skyripple.com/avatars/lucas.png",
+                  "profileDesc": "Desenvolvedor Full Stack apaixonado por arquitetura.",
+                  "created_at": "2026-10-14T18:00:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token inválido, expirado ou não fornecido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Acesso negado. Token não fornecido."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Usuário não encontrado."
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Excluir conta do usuário autenticado",
+        "description": "Exclui permanentemente o perfil do usuário logado, revogando o acesso aos seus recursos.",
+        "tags": [
+          "Autenticação"
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil removido com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Perfil excluído com sucesso."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autorizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms": {
+      "get": {
+        "summary": "Listar todas as salas",
+        "description": "Retorna uma coleção de todas as salas disponíveis no chat, incluindo detalhes do criador e a contagem total de membros ativos.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de salas cadastradas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomWithCount"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                    "name": "Devs TypeScript & Node",
+                    "type": "public",
+                    "description": "Discussões avançadas sobre backend, patterns e Node.js.",
+                    "category": "tecnologia",
+                    "image_url": "https://storage.skyripple.com/rooms/nodejs.png",
+                    "created_by": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "created_at": "2026-10-14T10:00:00.000Z",
+                    "members_count": 42,
+                    "creator": {
+                      "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                      "displayName": "Lucas Ramos",
+                      "email": "lucas@example.com"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar nova sala de conversa",
+        "description": "Cria uma nova sala de bate-papo associando o usuário autenticado como proprietário (`owner`) inicial do grupo.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoomRequest"
+              },
+              "example": {
+                "name": "Devs TypeScript & Node",
+                "type": "public",
+                "description": "Discussões avançadas sobre backend, patterns e Node.js.",
+                "category": "tecnologia",
+                "image_url": "https://storage.skyripple.com/rooms/nodejs.png"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sala criada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Room"
+                },
+                "example": {
+                  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                  "name": "Devs TypeScript & Node",
+                  "type": "public",
+                  "description": "Discussões avançadas sobre backend, patterns e Node.js.",
+                  "category": "tecnologia",
+                  "image_url": "https://storage.skyripple.com/rooms/nodejs.png",
+                  "created_by": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                  "created_at": "2026-10-14T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados da sala inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "O nome da sala é obrigatório."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autorizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{id}": {
+      "get": {
+        "summary": "Obter detalhes de uma sala por ID",
+        "description": "Retorna informações detalhadas sobre a sala, incluindo o total de membros, se o usuário requisitante é membro (`is_member`) e seu cargo/papel (`current_user_role`).",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID identificador da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalhes da sala retornados com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDetailResponse"
+                },
+                "example": {
+                  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                  "name": "Devs TypeScript & Node",
+                  "type": "public",
+                  "description": "Discussões avançadas sobre backend, patterns e Node.js.",
+                  "category": "tecnologia",
+                  "image_url": "https://storage.skyripple.com/rooms/nodejs.png",
+                  "created_by": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                  "created_at": "2026-10-14T10:00:00.000Z",
+                  "members_count": 42,
+                  "is_member": true,
+                  "current_user_role": "owner"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Sala não encontrada."
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Deletar sala",
+        "description": "Remove permanentemente a sala especificada, excluindo mensagens associadas e membros. Apenas o criador original ou administradores do sistema têm permissão.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sala excluída com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Sala deletada com sucesso."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso não permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Você não tem permissão para deletar esta sala."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Atualizar dados da sala",
+        "description": "Atualiza informações cadastrais da sala como título, descrição, categoria ou avatar. Restrito ao dono original da sala ou administradores globais.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoomRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sala atualizada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Room"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de autenticação inválido ou ausente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão para alterar esta sala.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{id}/join": {
+      "post": {
+        "summary": "Entrar em uma sala",
+        "description": "Registra o usuário autenticado como participante/membro da sala.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala de bate-papo",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuário ingressou com sucesso na sala.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinRoomResponse"
+                },
+                "example": {
+                  "success": true,
+                  "member": {
+                    "id": "7fa85f64-5717-4562-b3fc-2c963f66affa",
+                    "room_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                    "user_id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "role": "user",
+                    "joined_at": "2026-10-14T18:10:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{id}/members": {
+      "get": {
+        "summary": "Listar membros da sala",
+        "description": "Retorna todos os usuários registrados como membros da sala, incluindo seus papéis (`owner`, `admin`, `user`).",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de membros da sala.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomMemberItem"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                    "name": "Lucas Ramos",
+                    "email": "lucas@example.com",
+                    "role": "owner",
+                    "joined_at": "2026-10-14T10:00:00.000Z",
+                    "online": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{roomId}/messages": {
+      "get": {
+        "summary": "Listar histórico paginado de mensagens de uma sala",
+        "description": "Retorna o histórico da sala com paginação por cursor. Sem parâmetros, devolve as 50 mensagens mais recentes em ordem cronológica crescente (mais antiga no topo). Para carregar mensagens anteriores, envie o `nextCursor` recebido como `before`.",
+        "tags": [
+          "Mensagens (Messages)"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Número máximo de mensagens a retornar (1 a 100). Padrão: 50.",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Cursor ISO 8601. Retorna apenas mensagens criadas antes desta data (use o `nextCursor` da resposta anterior).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Sincronização. Traz apenas mensagens criadas depois desta data, em ordem cronológica (precedência sobre before). Use nextSince para continuar."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Histórico de mensagens com metadados de cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Message"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean",
+                      "description": "`true` se ainda existem mensagens mais antigas a carregar."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Data da mensagem mais antiga do bloco. Envie como `before` para carregar a página anterior. `null` quando o histórico acabou."
+                    },
+                    "nextSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    }
+                  }
+                },
+                "example": {
+                  "messages": [
+                    {
+                      "id": "8aa1c7c8-7f5b-4c01-8b29-1a3e8b09d2cc",
+                      "room_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                      "user_id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                      "content": "Olá a todos! Sejam muito bem-vindos ao SkyRipple.",
+                      "image_url": null,
+                      "created_at": "2026-10-14T10:05:00.000Z",
+                      "user": {
+                        "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                        "displayName": "Lucas Ramos",
+                        "profilePhoto": "https://storage.skyripple.com/avatars/lucas.png"
+                      }
+                    }
+                  ],
+                  "hasMore": true,
+                  "nextCursor": "2026-10-14T10:05:00.000Z"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enviar mensagem para uma sala",
+        "description": "Cria uma nova mensagem de texto e/ou com anexo de imagem em uma sala.",
+        "tags": [
+          "Mensagens (Messages)"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala de destino",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              },
+              "example": {
+                "content": "Confiram esse print da nova arquitetura de microserviços!",
+                "imageUrl": "https://storage.skyripple.com/uploads/diagram.png"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem gravada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Conteúdo e imagem vazios.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "O conteúdo da mensagem ou a imagem não podem estar vazios."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{roomId}/messages/search": {
+      "get": {
+        "summary": "Pesquisar mensagens na sala",
+        "description": "Realiza busca por termo/palavra-chave no conteúdo de mensagens de uma sala específica (case-insensitive).",
+        "tags": [
+          "Mensagens (Messages)"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Termo de busca",
+            "schema": {
+              "type": "string"
+            },
+            "example": "arquitetura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagens correspondentes encontradas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Message"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro 'q' ausente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messages/{id}": {
+      "delete": {
+        "summary": "Apagar mensagem",
+        "description": "Remove uma mensagem específica. Permitido apenas para o próprio autor da mensagem ou administradores.",
+        "tags": [
+          "Mensagens (Messages)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da mensagem a ser deletada",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagem apagada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                },
+                "example": {
+                  "success": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não possui permissão para apagar a mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Você não tem permissão para deletar esta mensagem."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mensagem não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "summary": "Denunciar mensagem",
+        "description": "Cria um chamado de denúncia contra uma mensagem ofensiva ou inadequada para análise pela equipe de moderação.",
+        "tags": [
+          "Moderação"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequest"
+              },
+              "example": {
+                "message_id": "8aa1c7c8-7f5b-4c01-8b29-1a3e8b09d2cc",
+                "reason": "Conteúdo impróprio e violação das diretrizes da comunidade."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Denúncia registrada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "id": "1fa85f64-5717-4562-b3fc-2c963f66af77",
+                  "message_id": "8aa1c7c8-7f5b-4c01-8b29-1a3e8b09d2cc",
+                  "user_id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                  "reason": "Conteúdo impróprio e violação das diretrizes da comunidade.",
+                  "status": "pending",
+                  "created_at": "2026-10-14T18:15:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Motivo ou ID da mensagem não informados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedbacks": {
+      "post": {
+        "summary": "Enviar feedback",
+        "description": "Permite aos usuários enviarem sugestões, relatórios de bugs e anexar capturas de tela para melhoria contínua da aplicação.",
+        "tags": [
+          "Suporte e Feedback"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeedbackRequest"
+              },
+              "example": {
+                "comment": "Gostaria de sugerir suporte a emojis customizados nas salas!",
+                "images": [
+                  "https://storage.skyripple.com/feedback/screenshot1.png"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Feedback registrado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                },
+                "example": {
+                  "id": "2fa85f64-5717-4562-b3fc-2c963f66af88",
+                  "user_id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+                  "comment": "Gostaria de sugerir suporte a emojis customizados nas salas!",
+                  "images": [
+                    "https://storage.skyripple.com/feedback/screenshot1.png"
+                  ],
+                  "status": "pending",
+                  "created_at": "2026-10-14T18:18:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Comentário não informado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/auth": {
+      "post": {
+        "summary": "Autenticar no painel de administração",
+        "description": "Autentica o operador do painel administrativo via chave mestre (`ADMIN_SECRET_KEY`) e emite um token com role de admin com validade de 8 horas. Protegido por rate-limiting restrito (5 tentativas / 15 min).",
+        "tags": [
+          "Administração"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "description": "Senha mestra de administração"
+                  }
+                }
+              },
+              "example": {
+                "password": "chave_mestra_admin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token de administrador emitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuthResponse"
+                },
+                "example": {
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                  "role": "admin"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Senha de administrador incorreta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "Obter estatísticas globais do sistema",
+        "description": "Retorna contadores consolidados do banco de dados (total de usuários, salas ativas, denúncias pendentes e contas banidas).",
+        "tags": [
+          "Administração"
+        ],
+        "responses": {
+          "200": {
+            "description": "Estatísticas agregadas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalStatsResponse"
+                },
+                "example": {
+                  "total_users": 156,
+                  "active_rooms": 14,
+                  "pending_reports": 3,
+                  "active_bans": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "summary": "Listar todos os usuários (Admin)",
+        "description": "Retorna a lista completa de usuários cadastrados no banco com seus respectivos dados de perfil.",
+        "tags": [
+          "Administração"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de usuários.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicUser"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso restrito para administradores.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/status": {
+      "put": {
+        "summary": "Atualizar status de um usuário (Admin)",
+        "description": "Permite banir, suspender ou reativar um usuário alterando o campo `status` ('active', 'banned', etc.).",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID do usuário",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "banned",
+                      "suspended"
+                    ],
+                    "example": "banned"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status atualizado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicUser"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rooms": {
+      "get": {
+        "summary": "Listar todas as salas (Admin)",
+        "description": "Visualização administrativa de todas as salas, inclusive privadas ou arquivadas.",
+        "tags": [
+          "Administração"
+        ],
+        "responses": {
+          "200": {
+            "description": "Coleção de salas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomWithCount"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rooms/{id}": {
+      "delete": {
+        "summary": "Deletar qualquer sala forçadamente (Admin)",
+        "description": "Remove a sala e limpa vínculos de membros e histórico de mensagens sem exigir autoria do criador.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sala deletada pelo admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/messages/{id}": {
+      "delete": {
+        "summary": "Apagar mensagem via moderação (Admin)",
+        "description": "Remove uma mensagem que infrinja os termos de uso diretamente pelo painel administrativo.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da mensagem",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagem moderada e removida com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "summary": "Listar denúncias pendentes e resolvidas (Admin)",
+        "description": "Retorna o feed de denúncias associando o autor da denúncia e a mensagem denunciada.",
+        "tags": [
+          "Administração"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de denúncias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportWithRelations"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports/{id}": {
+      "put": {
+        "summary": "Alterar status da denúncia (Admin)",
+        "description": "Muda a denúncia para 'resolved' ou 'dismissed' e opcionalmente anota justificativa de resolução.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da denúncia",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "resolved",
+                      "dismissed"
+                    ],
+                    "example": "resolved"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "example": "Mensagem violou termos de convivência e foi deletada."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Denúncia atualizada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Apagar registro de denúncia (Admin)",
+        "description": "Remove o registro de denúncia do banco de dados.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID da denúncia",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Denúncia apagada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/feedbacks": {
+      "get": {
+        "summary": "Listar feedbacks de usuários (Admin)",
+        "description": "Retorna todos os feedbacks recebidos ordenados por data de criação com os dados do autor.",
+        "tags": [
+          "Administração"
+        ],
+        "responses": {
+          "200": {
+            "description": "Feedbacks de usuários.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Feedback"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/feedbacks/{id}": {
+      "put": {
+        "summary": "Alterar status do feedback (Admin)",
+        "description": "Marca um feedback como resolvido ou pendente.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID do feedback",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "resolved"
+                    ],
+                    "example": "resolved"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status do feedback atualizado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Apagar feedback (Admin)",
+        "description": "Remove um item de feedback do sistema.",
+        "tags": [
+          "Administração"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "UUID do feedback",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Feedback removido com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{roomId}/members/{userId}/role": {
+      "patch": {
+        "summary": "Alterar cargo de membro na sala",
+        "description": "Promove membro da sala a moderador ou rebaixa para usuário comum. Permitido exclusivamente ao dono da sala ou administradores globais.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "ID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "ID do usuário membro",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cargo atualizado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cargo inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Apenas o dono da sala ou admin pode alterar cargos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Membro ou sala não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{roomId}/members/{userId}": {
+      "delete": {
+        "summary": "Expulsar membro da sala",
+        "description": "Remove o participante da sala especificada. Donos podem expulsar qualquer membro; moderadores podem expulsar apenas usuários comuns.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "ID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "ID do membro a ser expulso",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KickMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membro expulso com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente para expulsar o membro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Membro ou sala não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{id}/transfer-ownership": {
+      "post": {
+        "summary": "Transferir posse da sala",
+        "description": "Transfere irreversivelmente a titularidade de dono da sala para outro membro. Permitido apenas ao dono atual da sala ou a administradores.",
+        "tags": [
+          "Salas (Rooms)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da sala",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOwnershipRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Posse transferida com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Novo proprietário inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Apenas o proprietário atual pode transferir a posse.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala ou novo proprietário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/conversations": {
+      "get": {
+        "summary": "Listar conversas diretas",
+        "description": "Retorna a lista de todas as conversas 1x1 do usuário autenticado, com dados do interlocutor e a última mensagem trocada.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de conversas retornada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectConversation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Obter ou criar conversa direta",
+        "description": "Busca conversa existente entre o requisitante e o destinatário ou cria uma nova conversa privada se ainda não existir.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDirectConversationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Conversa obtida ou criada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Usuário inválido ou tentativa de conversar consigo mesmo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/conversations/{id}/messages": {
+      "get": {
+        "summary": "Histórico paginado da conversa direta",
+        "description": "Retorna as mensagens da conversa direta com paginação por cursor (50 mais recentes por padrão), em ordem cronológica crescente.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da conversa direta",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Número máximo de mensagens a retornar (1 a 100). Padrão: 50.",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Cursor ISO 8601. Retorna apenas mensagens criadas antes desta data (use o `nextCursor` da resposta anterior).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Sincronização. Traz apenas mensagens criadas depois desta data, em ordem cronológica (precedência sobre before). Use nextSince para continuar."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagens da conversa com metadados de cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DirectMessage"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean",
+                      "description": "`true` se ainda existem mensagens mais antigas a carregar."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true,
+                      "description": "Data da mensagem mais antiga do bloco. Envie como `before` para carregar a página anterior. `null` quando o histórico acabou."
+                    },
+                    "nextSince": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não faz parte desta conversa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversa não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enviar mensagem direta",
+        "description": "Envia mensagem de texto e/ou anexo de imagem em uma conversa direta.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da conversa direta",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDirectMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem direta criada e transmitida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Conteúdo vazio ou superior a 1000 caracteres.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Usuário não autorizado a enviar mensagem nesta conversa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/conversations/{id}": {
+      "delete": {
+        "summary": "Remover conversa direta",
+        "description": "Oculta a conversa direta da listagem do usuário autenticado.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da conversa direta",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversa ocultada/removida com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversa não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/users": {
+      "get": {
+        "summary": "Buscar usuários para conversa direta",
+        "description": "Lista e filtra usuários registrados para iniciar novas conversas diretas.",
+        "tags": [
+          "Mensagens Diretas (Directs)"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Termo de busca por nome ou e-mail",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de usuários disponíveis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "summary": "Listar notificações do usuário",
+        "description": "Retorna a lista de notificações do usuário autenticado, com histórico persistido.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de notificações recuperada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Notification"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar notificação",
+        "description": "Emite e persiste nova notificação para o usuário.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNotificationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Notificação criada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read-all": {
+      "patch": {
+        "summary": "Marcar todas as notificações como lidas",
+        "description": "Marca todas as notificações pendentes do usuário como lidas.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificações marcadas como lidas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "patch": {
+        "summary": "Marcar notificação como lida",
+        "description": "Atualiza o status de leitura de uma notificação individual.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da notificação",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificação marcada como lida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notificação não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/all": {
+      "delete": {
+        "summary": "Limpar todas as notificações",
+        "description": "Exclui permanentemente todo o histórico de notificações do usuário.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Todas as notificações foram apagadas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{id}": {
+      "delete": {
+        "summary": "Excluir notificação específica",
+        "description": "Remove uma notificação individual.",
+        "tags": [
+          "Notificações (Notifications)"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da notificação",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificação removida com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notificação não encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites": {
+      "get": {
+        "summary": "Listar favoritos do usuário",
+        "description": "Retorna a lista de salas e conversas diretas favoritadas pelo usuário logado.",
+        "tags": [
+          "Favoritos (Favorites)"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de favoritos obtida com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Favorite"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Adicionar item aos favoritos",
+        "description": "Favorita uma sala temática ou conversa direta.",
+        "tags": [
+          "Favoritos (Favorites)"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFavoriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Item favoritado com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Campos obrigatórios ausentes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites/{itemType}/{itemId}": {
+      "delete": {
+        "summary": "Remover item dos favoritos",
+        "description": "Remove uma sala ou conversa direta dos favoritos do usuário.",
+        "tags": [
+          "Favoritos (Favorites)"
+        ],
+        "parameters": [
+          {
+            "name": "itemType",
+            "in": "path",
+            "required": true,
+            "description": "Tipo do item",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "room",
+                "conversation"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "description": "ID do item favoritado",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Favorito removido com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Favorito não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/keys": {
+      "put": {
+        "summary": "Registrar chave pública E2EE do usuário",
+        "description": "Registra a chave pública ECDH P-256 no formato JWK para viabilizar criptografia ponta a ponta nas conversas diretas. O servidor armazena unicamente a chave pública; a chave privada nunca sai do dispositivo do usuário.",
+        "tags": [
+          "Directs"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "publicKey"
+                ],
+                "properties": {
+                  "publicKey": {
+                    "$ref": "#/components/schemas/PublicKeyJwk"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chave pública registrada com sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave pública inválida ou contém material privado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autorizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/directs/keys/{userId}": {
+      "get": {
+        "summary": "Obter chave pública E2EE de um usuário",
+        "description": "Recupera a chave pública JWK registrada pelo usuário para derivação de segredo compartilhado via ECDH.",
+        "tags": [
+          "Directs"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "ID do usuário para consulta da chave pública",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chave pública recuperada com sucesso (ou null se o usuário ainda não ativou a criptografia).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "publicKey": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PublicKeyJwk"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autorizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuário não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Insira o token JWT no formato: `Bearer <token>`"
+      },
+      "AdminAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-admin-key",
+        "description": "Chave mestra de administração do cluster"
+      }
+    },
+    "schemas": {
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nome de exibição do usuário",
+            "example": "Lucas Ramos"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Apelido ou nome social alternativo",
+            "example": "Lucas Ramos"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "E-mail único cadastrado",
+            "example": "lucas@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Senha de acesso segura",
+            "example": "SenhaSegura@2026"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "lucas@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "SenhaSegura@2026"
+          }
+        }
+      },
+      "OAuthSyncRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "lucas@gmail.com"
+          },
+          "name": {
+            "type": "string",
+            "example": "Lucas Ramos"
+          },
+          "avatar_url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://lh3.googleusercontent.com/a/ACg8oc..."
+          }
+        }
+      },
+      "AuthSuccessResponse": {
+        "type": "object",
+        "required": [
+          "user",
+          "token"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "token": {
+            "type": "string",
+            "description": "Token JWT para autenticação",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          }
+        }
+      },
+      "PublicUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "lucas@example.com"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Lucas Ramos"
+          },
+          "name": {
+            "type": "string",
+            "example": "Lucas Ramos"
+          },
+          "profilePhoto": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://storage.skyripple.com/avatars/lucas.png"
+          },
+          "profileDesc": {
+            "type": "string",
+            "nullable": true,
+            "example": "Desenvolvedor Full Stack"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-14T18:00:00.000Z"
+          },
+          "public_key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Chave pública E2EE do usuário em formato JWK ECDH P-256"
+          }
+        }
+      },
+      "CreateRoomRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Título identificador da sala",
+            "example": "Devs TypeScript & Node"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ],
+            "default": "public",
+            "example": "public"
+          },
+          "description": {
+            "type": "string",
+            "description": "Finalidade e tema da sala",
+            "example": "Discussões avançadas sobre backend, patterns e Node.js."
+          },
+          "category": {
+            "type": "string",
+            "description": "Categoria temática",
+            "example": "tecnologia"
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Imagem de capa ou avatar da sala",
+            "example": "https://storage.skyripple.com/rooms/nodejs.png"
+          }
+        }
+      },
+      "Room": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          },
+          "name": {
+            "type": "string",
+            "example": "Devs TypeScript & Node"
+          },
+          "type": {
+            "type": "string",
+            "example": "public"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Discussões sobre desenvolvimento."
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "tecnologia"
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://storage.skyripple.com/rooms/nodejs.png"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-14T10:00:00.000Z"
+          }
+        }
+      },
+      "RoomWithCount": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Room"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "members_count": {
+                "type": "integer",
+                "example": 42
+              },
+              "creator": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "RoomDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RoomWithCount"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "is_member": {
+                "type": "boolean",
+                "example": true
+              },
+              "current_user_role": {
+                "type": "string",
+                "nullable": true,
+                "example": "owner"
+              }
+            }
+          }
+        ]
+      },
+      "JoinRoomResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "member"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "room_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "role": {
+                "type": "string",
+                "example": "user"
+              },
+              "joined_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "RoomMemberItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "name": {
+            "type": "string",
+            "example": "Lucas Ramos"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "lucas@example.com"
+          },
+          "role": {
+            "type": "string",
+            "example": "owner"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-14T10:00:00.000Z"
+          },
+          "online": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Texto da mensagem",
+            "example": "Olá pessoal, nova versão lançada!"
+          },
+          "imageUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL de imagem anexada",
+            "example": "https://storage.skyripple.com/uploads/diagram.png"
+          },
+          "attachment": {
+            "$ref": "#/components/schemas/AttachmentInput"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "required": [
+          "id",
+          "room_id",
+          "user_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "8aa1c7c8-7f5b-4c01-8b29-1a3e8b09d2cc"
+          },
+          "room_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "content": {
+            "type": "string",
+            "nullable": true,
+            "example": "Olá a todos! Sejam muito bem-vindos ao SkyRipple."
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-14T10:05:00.000Z"
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "profilePhoto": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "attachment_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_size": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "CreateReportRequest": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "reason"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Identificador único da mensagem violadora",
+            "example": "8aa1c7c8-7f5b-4c01-8b29-1a3e8b09d2cc"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Motivo da denúncia",
+            "example": "Discurso inadequado e spam recorrente."
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "required": [
+          "id",
+          "message_id",
+          "user_id",
+          "reason",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "1fa85f64-5717-4562-b3fc-2c963f66af77"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Spam recorrente."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "resolved",
+              "dismissed"
+            ],
+            "example": "pending"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-14T18:15:00.000Z"
+          }
+        }
+      },
+      "ReportWithRelations": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Report"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              },
+              "message": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CreateFeedbackRequest": {
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "Feedback, crítica ou elogio",
+            "example": "A interface skeuomórfica é fantástica!"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Lista de capturas de tela"
+          }
+        }
+      },
+      "Feedback": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "comment",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2fa85f64-5717-4562-b3fc-2c963f66af88"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "comment": {
+            "type": "string",
+            "example": "A interface skeuomórfica é fantástica!"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "https://storage.skyripple.com/feedback/screenshot.png"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "resolved"
+            ],
+            "example": "pending"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminAuthResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "role"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "role": {
+            "type": "string",
+            "example": "admin"
+          }
+        }
+      },
+      "GlobalStatsResponse": {
+        "type": "object",
+        "required": [
+          "total_users",
+          "active_rooms",
+          "pending_reports",
+          "active_bans"
+        ],
+        "properties": {
+          "total_users": {
+            "type": "integer",
+            "example": 156
+          },
+          "active_rooms": {
+            "type": "integer",
+            "example": 14
+          },
+          "pending_reports": {
+            "type": "integer",
+            "example": 3
+          },
+          "active_bans": {
+            "type": "integer",
+            "example": 2
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Operação realizada com sucesso."
+          }
+        }
+      },
+      "SuccessFlagResponse": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Mensagem descritiva do erro",
+            "example": "Erro ao processar a solicitação."
+          }
+        }
+      },
+      "UpdateRoomRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Sala Geral Renovada"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nova descrição oficial da sala."
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "example": "tecnologia"
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://storage.skyripple.com/rooms/geral.png"
+          }
+        }
+      },
+      "UpdateMemberRoleRequest": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "moderator",
+              "user"
+            ],
+            "example": "moderator"
+          }
+        }
+      },
+      "KickMemberRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Violação reiterada das regras da sala."
+          }
+        }
+      },
+      "TransferOwnershipRequest": {
+        "type": "object",
+        "required": [
+          "newOwnerId"
+        ],
+        "properties": {
+          "newOwnerId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "d3b07384-d113-4015-89b5-4b0c2e391782"
+          }
+        }
+      },
+      "DirectConversation": {
+        "type": "object",
+        "required": [
+          "id",
+          "user1_id",
+          "user2_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "user1_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "user2_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "last_message": {
+            "type": "string",
+            "nullable": true,
+            "example": "Olá! Como vai o projeto?"
+          },
+          "last_message_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-16T18:00:00.000Z"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-15T12:00:00.000Z"
+          },
+          "otherUser": {
+            "$ref": "#/components/schemas/PublicUser"
+          }
+        }
+      },
+      "CreateDirectConversationRequest": {
+        "type": "object",
+        "required": [
+          "targetUserId"
+        ],
+        "properties": {
+          "targetUserId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          }
+        }
+      },
+      "DirectMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "conversation_id",
+          "sender_id",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "8f123456-7890-abcd-ef12-34567890abcd"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "content": {
+            "type": "string",
+            "example": "Tudo ótimo por aqui, e contigo?"
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-16T18:01:00.000Z"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "attachment_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachment_size": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "SendDirectMessageRequest": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "example": "Olá, podemos alinhar a entrega amanhã?"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "attachment": {
+            "$ref": "#/components/schemas/AttachmentInput"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a0b1c2d3-e4f5-6789-0123-456789abcdef"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "type": {
+            "type": "string",
+            "example": "message"
+          },
+          "title": {
+            "type": "string",
+            "example": "Nova Mensagem"
+          },
+          "content": {
+            "type": "string",
+            "example": "Você recebeu uma mensagem direta de Wssi."
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "example": "/directs"
+          },
+          "read": {
+            "type": "boolean",
+            "example": false
+          },
+          "data": {
+            "type": "object",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-16T18:05:00.000Z"
+          }
+        }
+      },
+      "CreateNotificationRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "system"
+          },
+          "title": {
+            "type": "string",
+            "example": "Aviso do Sistema"
+          },
+          "content": {
+            "type": "string",
+            "example": "Manutenção programada às 22h."
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "example": "/news"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "Favorite": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "item_type",
+          "item_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "b1c2d3e4-f5a6-7890-1234-56789abcdef0"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "room",
+              "conversation"
+            ],
+            "example": "room"
+          },
+          "item_id": {
+            "type": "string",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "Devs TypeScript & Node"
+          },
+          "content": {
+            "type": "string",
+            "nullable": true,
+            "example": "Canal de discussões técnicas"
+          },
+          "meta": {
+            "type": "object",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-16T18:10:00.000Z"
+          }
+        }
+      },
+      "CreateFavoriteRequest": {
+        "type": "object",
+        "required": [
+          "item_type",
+          "item_id"
+        ],
+        "properties": {
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "room",
+              "conversation"
+            ],
+            "example": "room"
+          },
+          "item_id": {
+            "type": "string",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "Devs TypeScript & Node"
+          },
+          "content": {
+            "type": "string",
+            "nullable": true,
+            "example": "Canal favorito"
+          },
+          "meta": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "PublicKeyJwk": {
+        "type": "object",
+        "required": [
+          "kty",
+          "crv",
+          "x",
+          "y"
+        ],
+        "description": "Chave pública ECDH P-256 serializada no padrão JWK para criptografia E2EE ponta a ponta.",
+        "properties": {
+          "kty": {
+            "type": "string",
+            "example": "EC"
+          },
+          "crv": {
+            "type": "string",
+            "example": "P-256"
+          },
+          "x": {
+            "type": "string",
+            "description": "Coordenada X em base64url"
+          },
+          "y": {
+            "type": "string",
+            "description": "Coordenada Y em base64url"
+          }
+        }
+      },
+      "AttachmentInput": {
+        "type": "object",
+        "required": [
+          "url",
+          "type",
+          "name"
+        ],
+        "description": "Anexo multimídia (áudio gravado ou documento até 5MB) serializado como Data URL base64.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC..."
+          },
+          "type": {
+            "type": "string",
+            "example": "audio/webm"
+          },
+          "name": {
+            "type": "string",
+            "example": "audio-2026-10-19.webm"
+          },
+          "size": {
+            "type": "integer",
+            "example": 524288
+          }
+        }
+      }
+    }
+  }
+}

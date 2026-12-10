@@ -1,0 +1,93 @@
+---
+title: "Catálogo de Páginas do Frontend"
+sidebarTitle: "Catálogo de Páginas"
+description: "Mapeamento completo das páginas e telas do SkyRipple, rotas ativas, guardas de autenticação e funcionalidades táteis."
+---
+
+O frontend do **SkyRipple** é composto por 18 telas e visões concebidas sob a estética **Skeuomorphic Design System (SDS) / Frutiger Aero**, integrando navegação reativa com **React Router DOM v7**, persistência de sessão e WebSockets em tempo real.
+
+---
+
+## 🗺️ Tabela Geral das Páginas Principais
+
+| Página | Rota | Componente | Guarda | Descrição & Funcionalidades Principais |
+| :--- | :--- | :--- | :--- | :--- |
+| **Página Inicial** | `/` | `Home.jsx` | Pública | Landing page de apresentação, proposta de valor, CTA dinâmico e acesso rápido. |
+| **Login** | `/login` | `Login.jsx` | Pública | Autenticação com e-mail/senha ou Google OAuth (Supabase), emissão de JWT nativo e feedback tátil. |
+| **Cadastro** | `/register` | `Register.jsx` | Pública | Registro em duas etapas com código numérico OTP (6 dígitos), medidor dinâmico de força e termos legais. |
+| **Recuperação de Senha** | `/forgot-password` | `ForgotPassword.jsx` | Pública | Recuperação de credenciais com envio de código numérico OTP de 8 dígitos e redefinição de senha. |
+| **Lobby de Salas** | `/rooms` | `Rooms.jsx` | `PrivateRoute` | Catálogo de salas temáticas, métricas em tempo real (`StatCard`), filtros e criação de sala. |
+| **Sala de Chat** | `/chat` | `Chat.jsx` | `PrivateRoute` | Mensageria instantânea com Socket.io, histórico paginado por cursor, áudio, anexos e moderação. |
+| **Mensagens Diretas** | `/directs` | `Directs.jsx` | `PrivateRoute` | Bate-papo 1x1 confidencial com Criptografia Ponta a Ponta (E2EE), troca de chaves e histórico paginado. |
+| **Chat Direto (Alias)** | `/direct` | `Directs.jsx` | `PrivateRoute` | Rota alternativa de acesso rápido ao painel de mensagens diretas. |
+| **Favoritos** | `/favorites` | `Favorites.jsx` | `PrivateRoute` | Central de curadoria e acesso instantâneo a salas e conversas favoritas do usuário. |
+| **Personalização** | `/custom` | `Custom.jsx` | `PrivateRoute` | Customização de avatar, bio e perfil com pré-visualização tátil em tempo real. |
+| **Configurações** | `/settings` | `Settings.jsx` | `PrivateRoute` | Sistema de temas (Claro/Escuro), densidade de layout, cores de destaque e acessibilidade. |
+| **Feedback** | `/feedback` | `Feedback.jsx` | `PrivateRoute` | Envio de sugestões, bugs e elogios com upload de imagens em cavidade `.skeuo-well`. |
+| **Central de Suporte** | `/suporte` | `Suporte.jsx` | `PrivateRoute` | FAQ interativo tipo acordeão, quadro de transparência de moderação e canais de contato. |
+| **Sobre o Projeto** | `/about` | `About.jsx` | Pública | Apresentação acadêmica, história da plataforma, equipe de desenvolvedores e pilares. |
+| **Portal Admin Login** | `/admin-login` | `AdminLogin.jsx` | Pública | Ponto de entrada exclusivo para administradores autenticarem com a chave mestra. |
+| **Painel de Moderação** | `/admin` | `Admin.jsx` | `AdminRoute` | Console de governança global: triagem de denúncias, métricas `/stats`, banimentos e salas. |
+| **Bancada de Testes** | `/buttons` | `ButtonsTest.jsx` | Pública | Vitrine viva de componentes SDS, botões táteis, controles e simulador de chat. |
+| **Não Encontrado (404)** | `*` | `NotFound.jsx` | Pública | Página de resgate com bússola 3D espelhada e botões de retorno inteligente. |
+
+---
+
+## 📱 Catálogo de Telas (Mobile Android)
+
+O aplicativo móvel nativo (`mobile/`) dispõe de 11 visões otimizadas para toque, barra de status integrada e navegação inferior (`BottomNavigation`):
+
+| Tela | Rota | Componente | Descrição & Experiência Mobile |
+| :--- | :--- | :--- | :--- |
+| **Login** | `/login` | `Login.jsx` | Autenticação por e-mail/senha e login social com Google via Deep Linking. |
+| **Cadastro** | `/register` | `Register.jsx` | Cadastro com validação de código OTP e passos otimizados para telas menores. |
+| **Recuperação de Senha** | `/forgot-password` | `ForgotPassword.jsx` | Validação de código numérico de 8 dígitos e definição de nova senha. |
+| **Lobby de Salas** | `/rooms` | `Rooms.jsx` | Exploração tátil de salas temáticas com contadores de presença em tempo real. |
+| **Sala de Chat** | `/chat/:id` | `Chat.jsx` | Chat em tempo real com envio de anexos, gravação de áudio e header translúcido. |
+| **Mensagens Diretas** | `/directs` | `Directs.jsx` | Lista de conversas privadas 1x1 com proteção E2EE e busca de contatos. |
+| **Conversa Direta** | `/direct/:id` | `Directs.jsx` | Bate-papo 1x1 cifrado, identificação precisa do remetente (`isMe`) e horário local. |
+| **Favoritos** | `/favorites` | `Favorites.jsx` | Acesso rápido às salas e conversas favoritas do usuário. |
+| **Perfil** | `/profile` | `Profile.jsx` | Gerenciamento de foto de perfil, avatar dinâmico e biografia. |
+| **Configurações** | `/settings` | `Settings.jsx` | Preferências de exibição e alternância instantânea entre Modo Claro e Escuro. |
+| **Feedback & Suporte** | `/feedback`, `/support` | `Feedback.jsx`, `Suporte.jsx` | FAQ interativo e canal direto de relatos com suporte a rolagem fluida. |
+
+---
+
+## 🎯 Domínios Operacionais das Telas
+
+<CardGroup cols={3}>
+  <Card title="Entrada & Autenticação" icon="key" color="#2563EB">
+    `Home`, `Login`, `Register` e `AdminLogin`: controle de acesso com JWT e proteção contra força bruta.
+  </Card>
+  <Card title="Comunicação & Mensageria" icon="comments" color="#10B981">
+    `Chat`, `Directs` e `Rooms`: troca instantânea de mensagens com streaming WebSocket e criptografia.
+  </Card>
+  <Card title="Curadoria & Preferências" icon="sliders" color="#F59E0B">
+    `Favorites`, `Custom` e `Settings`: personalização de visual, acessibilidade e atalhos prioritários.
+  </Card>
+  <Card title="Governança & Suporte" icon="shield-halved" color="#8B5CF6">
+    `Admin`, `Feedback` e `Suporte`: painel de moderação de conteúdo, auditoria e canal direto com a comunidade.
+  </Card>
+  <Card title="Institucional & Showcase" icon="compass" color="#06B6D4">
+    `About` e `ButtonsTest`: apresentação acadêmica e laboratório de componentes do Skeuomorphic Design System.
+  </Card>
+  <Card title="Tratamento de Rotas" icon="circle-exclamation" color="#EF4444">
+    `NotFound`: captura de rotas inválidas com navegação intuitiva de resgate.
+  </Card>
+</CardGroup>
+
+---
+
+## 🛡️ Guardas de Rota e Segurança no Cliente
+
+O roteamento em `src/App.jsx` aplica duas barreiras de segurança reativas:
+
+### 1. `PrivateRoute` (`src/components/PrivateRoute.jsx`)
+Intercepta rotas restritas a membros registrados:
+* Verifica a existência e validade do token em `localStorage('chat_token')`.
+* Caso ausente ou expirado, preserva a URL de destino original via `location.state.from` e redireciona para `/login`.
+
+### 2. `AdminRoute` (`src/components/AdminRoute.jsx`)
+Garante acesso restrito ao console `/admin`:
+* Inspeciona a presença do `admin_token`.
+* Se não autenticado como administrador, bloqueia a renderização e redireciona para `/admin-login`.

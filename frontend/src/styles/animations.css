@@ -1,0 +1,98 @@
+@layer utilities {
+  @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .reveal {
+      animation: slideUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  }
+
+  @keyframes chat-shell {
+    0% { opacity: 0; filter: blur(3px); }
+    100% { opacity: 1; filter: blur(0); }
+  }
+  .animate-chat-shell { animation: chat-shell 260ms ease-out both; }
+
+  @keyframes chat-panel-enter {
+    0% { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(4px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  .animate-chat-panel-left { animation: chat-panel-enter 340ms ease-out both; animation-delay: 40ms; }
+  .animate-chat-panel-main { animation: chat-panel-enter 340ms ease-out both; animation-delay: 90ms; }
+  .animate-chat-panel-right { animation: chat-panel-enter 340ms ease-out both; animation-delay: 140ms; }
+
+  @keyframes loading-panel {
+    0% { opacity: 0; transform: translateY(8px) scale(0.98); filter: blur(4px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  .animate-loading-panel { animation: loading-panel 360ms ease-out both; }
+
+  @keyframes loading-orb {
+    0%, 100% {
+      transform: scale(1);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -3px 8px rgba(14,165,233,0.18), 0 6px 16px rgba(14,165,233,0.18);
+    }
+    50% {
+      transform: scale(1.04);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -4px 10px rgba(14,165,233,0.24), 0 8px 22px rgba(14,165,233,0.25);
+    }
+  }
+  .animate-loading-orb { animation: loading-orb 1.8s ease-in-out infinite; }
+
+  @keyframes loading-shine {
+    0% { transform: translateX(-120%); }
+    50% { transform: translateX(120%); }
+    100% { transform: translateX(360%); }
+  }
+  .animate-loading-shine { animation: loading-shine 1.4s ease-in-out infinite; }
+
+  @keyframes fade-in-up {
+    0% { opacity: 0; transform: translateY(15px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  .animate-fade-in-up-1 { animation: fade-in-up 400ms ease-out both; animation-delay: 100ms; }
+  .animate-fade-in-up-2 { animation: fade-in-up 400ms ease-out both; animation-delay: 200ms; }
+  .animate-fade-in-up-3 { animation: fade-in-up 400ms ease-out both; animation-delay: 300ms; }
+  .animate-fade-in-up-4 { animation: fade-in-up 400ms ease-out both; animation-delay: 400ms; }
+  .animate-fade-in-up-5 { animation: fade-in-up 400ms ease-out both; animation-delay: 500ms; }
+
+  @keyframes cloud-float-left {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(14px, -18px) scale(1.02); }
+  }
+  .animate-cloud-left { animation: cloud-float-left 14s ease-in-out infinite; }
+
+  @keyframes cloud-float-right {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-16px, -14px) scale(1.02); }
+  }
+  .animate-cloud-right { animation: cloud-float-right 16s ease-in-out infinite; }
+
+  @keyframes cloud-float-small {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(8px, -10px); }
+  }
+  .animate-cloud-small-1 { animation: cloud-float-small 11s ease-in-out infinite; }
+  .animate-cloud-small-2 { animation: cloud-float-small 13s ease-in-out infinite 2s; }
+  .animate-cloud-small-3 { animation: cloud-float-small 15s ease-in-out infinite 4s; }
+  .animate-cloud-small-4 { animation: cloud-float-small 12s ease-in-out infinite 1s; }
+
+  @keyframes ripple-breathe {
+    0%, 100% { transform: scale(1); opacity: 0.28; }
+    50% { transform: scale(1.03); opacity: 0.45; }
+  }
+  .animate-ripple-breathe { animation: ripple-breathe 8s ease-in-out infinite; }
+
+  @keyframes water-orb-float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-16px) rotate(3deg); }
+  }
+  .animate-water-orb { animation: water-orb-float 9s ease-in-out infinite; }
+  .animate-water-orb-delayed { animation: water-orb-float 11s ease-in-out infinite 3s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-chat-shell, .animate-chat-panel-left, .animate-chat-panel-main, .animate-chat-panel-right, .animate-loading-panel, .animate-loading-orb, .animate-loading-shine, .reveal, .animate-fade-in-up-1, .animate-fade-in-up-2, .animate-fade-in-up-3, .animate-fade-in-up-4, .animate-fade-in-up-5, .animate-cloud-left, .animate-cloud-right, .animate-cloud-small-1, .animate-cloud-small-2, .animate-cloud-small-3, .animate-cloud-small-4, .animate-ripple-breathe, .animate-water-orb, .animate-water-orb-delayed {
+      animation: none !important;
+    }
+  }
+}

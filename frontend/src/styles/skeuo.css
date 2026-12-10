@@ -1,0 +1,1034 @@
+@layer components {
+
+    .skeuo-panel {
+        background: linear-gradient(to bottom, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        border-top-color: rgba(255, 255, 255, 0.9);
+        border-bottom-color: rgba(203, 213, 225, 0.7);
+        border-radius: 22px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 2px rgba(0, 0, 0, 0.03);
+    }
+
+    html.dark .skeuo-panel,
+    .dark .skeuo-panel {
+        position: relative;
+        background: linear-gradient(
+            180deg, 
+            rgba(30, 41, 59, 0.78) 0%, 
+            rgba(15, 23, 42, 0.88) 100%
+        );
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-radius: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.16),
+            0 4px 14px rgba(0, 0, 0, 0.35),
+            0 16px 36px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    .skeuo-card {
+        position: relative;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-radius: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        border-bottom-color: rgba(255, 255, 255, 0.85);
+        box-shadow: 
+            0 10px 40px rgba(0, 0, 0, 0.08),
+            0 2px 6px rgba(0, 0, 0, 0.04),
+            inset 0 1.5px 0 rgba(255, 255, 255, 1);
+        transition: all 0.3s ease;
+    }
+
+    .glass-panel {
+        background-color: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+        border-radius: 24px;
+    }
+
+    html.dark .glass-panel {
+        background-color: rgba(30, 41, 59, 0.7);
+        border-color: rgba(255, 255, 255, 0.1);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    html.dark .skeuo-card {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 
+            inset 0 1.5px 0 rgba(255, 255, 255, 0.16),
+            0 4px 12px rgba(0, 0, 0, 0.4),
+            0 16px 36px -8px rgba(0, 0, 0, 0.6);
+    }
+
+    .skeuo-icon-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 45%, #e2e8f0 100%);
+        border-radius: 9999px;
+        border: 1px solid rgba(203, 213, 225, 0.8);
+        color: #475569;
+        outline: none;
+        cursor: pointer;
+        user-select: none;
+        transition: all 120ms ease-out;
+        overflow: hidden;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .skeuo-icon-btn:hover {
+        background: linear-gradient(180deg, #ffffff 0%, #ffffff 50%, #f1f5f9 100%);
+        border-color: rgba(148, 163, 184, 0.85);
+        color: #1e293b;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 1),
+            0 2px 5px rgba(15, 23, 42, 0.1);
+    }
+
+    .skeuo-icon-btn:focus,
+    .skeuo-icon-btn:focus-visible {
+        outline: none;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            0 0 0 2px rgba(56, 189, 248, 0.4),
+            0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .skeuo-icon-btn:active {
+        transform: translateY(1px) scale(0.97);
+        border-color: rgba(148, 163, 184, 0.7);
+        background: linear-gradient(180deg, #cbd5e1 0%, #e2e8f0 100%);
+        box-shadow: 
+            inset 0 2px 4px rgba(15, 23, 42, 0.16),
+            inset 0 1px 2px rgba(15, 23, 42, 0.12),
+            0 1px 1px rgba(255, 255, 255, 0.6);
+    }
+
+    html.dark .skeuo-icon-btn {
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #94a3b8;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.1),
+            0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    html.dark .skeuo-icon-btn:hover {
+        background: linear-gradient(180deg, #475569 0%, #334155 100%);
+        border-color: rgba(255, 255, 255, 0.18);
+        color: #f8fafc;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.15),
+            0 2px 5px rgba(0, 0, 0, 0.4);
+    }
+
+    html.dark .skeuo-icon-btn:focus,
+    html.dark .skeuo-icon-btn:focus-visible {
+        outline: none;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.1),
+            0 0 0 2px rgba(56, 189, 248, 0.4),
+            0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    html.dark .skeuo-icon-btn:active {
+        transform: translateY(1px) scale(0.97);
+        background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+        border-color: rgba(255, 255, 255, 0.08);
+        box-shadow: 
+            inset 0 2px 4px rgba(0, 0, 0, 0.6),
+            inset 0 1px 2px rgba(0, 0, 0, 0.4),
+            0 1px 1px rgba(255, 255, 255, 0.05);
+    }
+
+    .skeuo-icon-badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 9999px;
+        background: linear-gradient(to bottom, #ffffff 0%, #f9f9f9 50%, #f0f0f0 51%, #e6e6e6 100%);
+        border: 1px solid #cccccc;
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 1), 0 2px 4px rgba(0, 0, 0, 0.1);
+        flex-shrink: 0;
+    }
+
+    html.dark .skeuo-icon-badge {
+        background: linear-gradient(to bottom, #1e293b 0%, #0f172a 100%);
+        border: 1px solid #020617;
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    button.skeuo-icon-badge,
+    .skeuo-icon-badge[role="button"] {
+        cursor: pointer;
+        outline: none;
+        user-select: none;
+        transition: all 120ms ease-out;
+    }
+
+    button.skeuo-icon-badge:hover {
+        background: linear-gradient(to bottom, #ffffff 0%, #ffffff 50%, #f9f9f9 51%, #f0f0f0 100%);
+        border-color: #b3b3b3;
+    }
+
+    button.skeuo-icon-badge:active {
+        transform: translateY(1px) scale(0.97);
+        background: linear-gradient(to bottom, #e6e6e6 0%, #cccccc 100%);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    html.dark button.skeuo-icon-badge:hover {
+        background: linear-gradient(to bottom, #334155 0%, #1e293b 100%);
+        border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    html.dark button.skeuo-icon-badge:active {
+        transform: translateY(1px) scale(0.97);
+        background: linear-gradient(to bottom, #0f172a 0%, #020617 100%);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+    }
+
+    .skeuo-btn-danger {
+        background: linear-gradient(to bottom, #fca5a5 0%, #ef4444 50%, #dc2626 51%, #b91c1c 100%);
+        border: 1px solid #991b1b;
+        border-top-color: #f87171;
+        border-radius: 0.75rem;
+        color: white !important;
+        text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.4);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 2px 5px rgba(185, 28, 28, 0.25);
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.12s ease;
+    }
+
+    .skeuo-btn-danger:hover {
+        background: linear-gradient(to bottom, #fecaca 0%, #f87171 50%, #ef4444 51%, #dc2626 100%);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 3px 7px rgba(185, 28, 28, 0.35);
+    }
+
+    .skeuo-btn-danger:active {
+        background: linear-gradient(to bottom, #b91c1c 0%, #991b1b 100%);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 1px 1px rgba(0, 0, 0, 0.1);
+        border-top-color: #7f1d1d;
+        transform: scale(0.98);
+    }
+
+    html.dark .skeuo-btn-danger {
+        background: linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.2) 51%, rgba(0, 0, 0, 0.5) 100%), #ef4444;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-top-color: rgba(255, 255, 255, 0.3);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 2px 5px rgba(0, 0, 0, 0.4);
+    }
+
+    html.dark .skeuo-btn-danger:hover {
+        background: linear-gradient(to bottom, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.1) 51%, rgba(0, 0, 0, 0.4) 100%), #ef4444;
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    html.dark .skeuo-btn-danger:active {
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.6) 100%), #dc2626;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6);
+        border-color: rgba(0, 0, 0, 0.8);
+        border-top-color: #000;
+        transform: scale(0.98);
+    }
+
+    .skeuo-badge {
+        background: linear-gradient(to bottom, #ffffff 0%, #f3f4f6 100%);
+        border: 1px solid #e5e7eb;
+        border-radius: 9999px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 1px 2px rgba(0, 0, 0, 0.05);
+        color: #4b5563;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+        font-weight: 700;
+    }
+
+    html.dark .skeuo-badge {
+        background: linear-gradient(to bottom, #334155 0%, #1e293b 100%);
+        border: 1px solid #475569;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.3);
+        color: #cbd5e1;
+        text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+    }
+
+    .skeuo-badge-dono {
+        background: linear-gradient(to bottom, #fbbf24, #f59e0b, #f59e0b);
+        color: #78350f;
+        border-color: #fcd34d;
+    }
+
+    .skeuo-badge-mod {
+        background: linear-gradient(to bottom, #a78bfa, #7c3aed);
+        color: white;
+    }
+
+    .skeuo-badge-online {
+        background: linear-gradient(to bottom, #34d399, #059669);
+        color: white;
+    }
+
+    .skeuo-badge-ativa {
+        background: linear-gradient(to bottom, #dcfce7, #bbf7d0);
+        color: #15803d;
+        border-color: #86efac;
+    }
+
+    html.dark .skeuo-badge-dono {
+        background: linear-gradient(to bottom, #b45309, #92400e);
+        color: #fef3c7;
+        border-color: #78350f;
+    }
+
+    html.dark .skeuo-badge-mod {
+        background: linear-gradient(to bottom, #6d28d9, #5b21b6);
+        color: #ede9fe;
+        border-color: #4c1d95;
+    }
+
+    html.dark .skeuo-badge-online {
+        background: linear-gradient(to bottom, #047857, #065f46);
+        color: #d1fae5;
+        border-color: #064e3b;
+    }
+
+    html.dark .skeuo-badge-ativa {
+        background: linear-gradient(to bottom, #166534, #14532d);
+        color: #bbf7d0;
+        border-color: #14532d;
+    }
+
+    .skeuo-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background-color: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+
+    .skeuo-loading-orb {
+        background: linear-gradient(to bottom, #e0f2fe 0%, #ffffff 50%, #bae6fd 100%);
+        border: 1px solid rgba(186, 230, 253, 0.7);
+    }
+
+    html.dark .skeuo-loading-orb {
+        background: linear-gradient(to bottom, #334155 0%, #1e293b 50%, #0f172a 100%);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .skeuo-progress-track {
+        background-color: rgba(255, 255, 255, 0.7);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    html.dark .skeuo-progress-track {
+        background-color: rgba(0, 0, 0, 0.2);
+        border-color: rgba(255, 255, 255, 0.1);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .skeuo-progress-fill {
+        background: linear-gradient(to bottom, #7dd3fc 0%, #0284c7 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 8px rgba(14, 165, 233, 0.4);
+    }
+
+    .skeuo-tooltip {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        z-index: 50;
+        pointer-events: none;
+        opacity: 0;
+        transition: all 300ms ease-out;
+        width: max-content;
+        max-width: 220px;
+    }
+
+    .group:hover .skeuo-tooltip {
+        opacity: 1;
+    }
+
+    .skeuo-tooltip-arrow {
+        width: 0.625rem;
+        height: 0.625rem;
+        background-color: white;
+        border-left: 1px solid rgba(0, 0, 0, 0.05);
+        border-top: 1px solid rgba(0, 0, 0, 0.05);
+        transform: rotate(-45deg);
+        z-index: 10;
+        box-shadow: -2px -2px 2px rgba(0, 0, 0, 0.02);
+    }
+
+    html.dark .skeuo-tooltip-arrow {
+        background-color: #1e293b;
+    }
+
+    .skeuo-tooltip-content {
+        padding: 0.5rem 0.875rem;
+        font-size: 12px;
+        line-height: 1.375;
+        color: #1d1d1f;
+        font-weight: 500;
+        text-align: left;
+        border-radius: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); 
+        word-wrap: break-word;
+    }
+
+    html.dark .skeuo-tooltip-content {
+        color: #f8fafc;
+    }
+
+    .skeuo-nav {
+        background: linear-gradient(to bottom, #ffffff 0%, #eef1f5 100%);
+        border-bottom: 1px solid #d2d2d7;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1);
+        color: #1d1d1f;
+    }
+
+    html.dark .skeuo-nav {
+        background: linear-gradient(to bottom, #1e293b 0%, #0f172a 100%) !important;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.5) !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        color: #f8fafc !important;
+    }
+
+    .skeuo-btn,
+    .skeuo-btn-primary {
+        background: linear-gradient(to bottom, var(--primary-light) 0%, var(--primary-main) 50%, var(--primary-dark) 51%, var(--primary-darker) 100%);
+        border: 1px solid var(--primary-darker);
+        border-radius: 0.75rem;
+        color: white !important;
+        text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.3);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 1px 2px rgba(0, 0, 0, 0.15);
+        font-weight: 500;
+        transition: all 0.1s ease;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .skeuo-btn:hover,
+    .skeuo-btn-primary:hover {
+        background: linear-gradient(to bottom, var(--primary-hover-light) 0%, var(--primary-hover-main) 50%, var(--primary-hover-dark) 51%, var(--primary-hover-darker) 100%);
+    }
+
+    .skeuo-btn:active,
+    .skeuo-btn-primary:active {
+        background: linear-gradient(to bottom, var(--primary-darker) 0%, var(--primary-dark) 100%);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+        border-top-color: #000000;
+    }
+
+    html.dark .skeuo-btn,
+    html.dark .skeuo-btn-primary {
+        background: 
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 49%, rgba(0, 0, 0, 0.15) 50%, rgba(0, 0, 0, 0.4) 100%),
+            var(--primary-main) !important;
+        border: 1px solid var(--primary-darker) !important;
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+    }
+
+    html.dark .skeuo-btn:hover,
+    html.dark .skeuo-btn-primary:hover {
+        background: 
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.1) 49%, rgba(0, 0, 0, 0.05) 50%, rgba(0, 0, 0, 0.3) 100%),
+            var(--primary-main) !important;
+        border-color: var(--primary-darker) !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7) !important;
+    }
+
+    html.dark .skeuo-btn:active,
+    html.dark .skeuo-btn-primary:active {
+        background: 
+            linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%),
+            var(--primary-main) !important;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6) !important;
+        border-color: rgba(0, 0, 0, 0.8) !important;
+        border-top-color: #000 !important;
+        text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.8) !important;
+    }
+
+    .skeuo-btn-white {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 45%, #e2e8f0 100%);
+        border: 1px solid rgba(203, 213, 225, 0.65);
+        border-radius: 12px;
+        color: #1e293b;
+        font-weight: 500;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 1),
+            inset 0 -1px 0 rgba(148, 163, 184, 0.15),
+            0 1px 3px rgba(15, 23, 42, 0.05);
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+        transition: all 150ms ease-out;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .skeuo-btn-white:hover {
+        background: linear-gradient(180deg, #ffffff 0%, #ffffff 50%, #f1f5f9 100%);
+        border-color: rgba(148, 163, 184, 0.6);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 1),
+            inset 0 -1px 0 rgba(148, 163, 184, 0.2),
+            0 2px 5px rgba(15, 23, 42, 0.08);
+    }
+
+    .skeuo-btn-white:active {
+        transform: translateY(0.5px);
+        background: linear-gradient(180deg, #e2e8f0 0%, #f1f5f9 100%);
+        box-shadow: 
+            inset 0 1px 2px rgba(15, 23, 42, 0.12),
+            0 1px 2px rgba(255, 255, 255, 0.8);
+    }
+
+    html.dark .skeuo-btn-white {
+        background: linear-gradient(180deg, #334155 0%, #1e293b 60%, #0f172a 100%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f1f5f9;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.15),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+            0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    html.dark .skeuo-btn-white:hover {
+        border-color: rgba(255, 255, 255, 0.18);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.2),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+            0 2px 5px rgba(0, 0, 0, 0.4);
+    }
+
+    html.dark .skeuo-btn-white:active {
+        transform: translateY(0.5px);
+        background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+        box-shadow: 
+            inset 0 1px 3px rgba(0, 0, 0, 0.6),
+            0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-secondary-glossy,
+    .btn-white-glossy {
+        background: linear-gradient(to bottom, #ffffff 0%, #f9f9f9 50%, #f0f0f0 51%, #e6e6e6 100%);
+        border: 1px solid #cccccc;
+        border-radius: 0.75rem;
+        color: #1d1d1f !important;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 1), 0 2px 4px rgba(0, 0, 0, 0.1);
+        font-weight: 500;
+        padding: 8px 16px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.1s ease;
+    }
+
+    .btn-secondary-glossy:hover,
+    .btn-white-glossy:hover {
+        background: linear-gradient(to bottom, #ffffff 0%, #ffffff 50%, #f9f9f9 51%, #f0f0f0 100%);
+    }
+
+    .btn-secondary-glossy:active,
+    .btn-white-glossy:active {
+        background: linear-gradient(to bottom, #e6e6e6 0%, #cccccc 100%);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+        border-top-color: #999999;
+    }
+
+    .btn-secondary-glossy:disabled,
+    .btn-white-glossy:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    html.dark .btn-secondary-glossy,
+    html.dark .btn-white-glossy {
+        background: linear-gradient(to bottom, #1e293b 0%, #0f172a 100%) !important;
+        border: 1px solid #020617 !important;
+        color: #e2e8f0 !important;
+        text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8) !important;
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 2px 4px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    html.dark .btn-secondary-glossy:hover,
+    html.dark .btn-white-glossy:hover {
+        background: linear-gradient(to bottom, #334155 0%, #1e293b 100%) !important;
+    }
+
+    html.dark .btn-secondary-glossy:active,
+    html.dark .btn-white-glossy:active {
+        background: linear-gradient(to bottom, #0f172a 0%, #020617 100%) !important;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5) !important;
+        border-top-color: #000 !important;
+    }
+
+    .btn-secondary-glossy .notification-badge,
+    .notification-badge {
+        text-shadow: none !important;
+    }
+
+    .skeuo-input {
+        background: #fafafa;
+        border: 1px solid #b3b3b3;
+        border-top-color: #999;
+        border-radius: 22px;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.15), 0 1px 0 rgba(255, 255, 255, 0.8);
+        font-size: 16px;
+        color: #1d1d1f;
+        transition: border 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .skeuo-input:focus {
+        outline: none;
+        background: #ffffff;
+        border-color: var(--primary-main);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1), 0 0 8px var(--primary-ring-focus);
+    }
+
+    html.dark .skeuo-input {
+        background: #0f172a !important;
+        border: 1px solid #020617 !important;
+        border-top-color: #000 !important;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        color: #f8fafc !important;
+    }
+
+    html.dark .skeuo-input:focus {
+        background: #1e293b !important;
+        border-color: var(--primary-main) !important;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 0 8px var(--primary-ring-focus) !important;
+    }
+
+    .skeuo-input:-webkit-autofill,
+    .skeuo-input:-webkit-autofill:hover,
+    .skeuo-input:-webkit-autofill:focus,
+    .skeuo-input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 1000px #fafafa inset !important;
+        -webkit-text-fill-color: #1d1d1f !important;
+        caret-color: #1d1d1f !important;
+        transition: background-color 5000s ease-in-out 0s;
+    }
+
+    html.dark .skeuo-input:-webkit-autofill,
+    html.dark .skeuo-input:-webkit-autofill:hover,
+    html.dark .skeuo-input:-webkit-autofill:focus,
+    html.dark .skeuo-input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
+        -webkit-text-fill-color: #f8fafc !important;
+        caret-color: #f8fafc !important;
+        transition: background-color 5000s ease-in-out 0s;
+    }
+
+    .skeuo-bubble-received {
+        background: linear-gradient(to bottom, #f9f9f9 0%, #ebebeb 100%);
+        border: 1px solid #ccc;
+        border-radius: 18px;
+        border-bottom-left-radius: 2px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1);
+        color: #1d1d1f;
+    }
+
+    html.dark .skeuo-bubble-received {
+        background: linear-gradient(to bottom, #334155 0%, #1e293b 100%) !important;
+        border: 1px solid #0f172a !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        color: #f8fafc !important;
+    }
+
+    .skeuo-bubble-sent {
+        background: linear-gradient(to bottom, var(--primary-hover-light) 0%, var(--primary-main) 100%);
+        border: 1px solid var(--primary-dark);
+        border-radius: 18px;
+        border-bottom-right-radius: 2px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        color: #ffffff;
+        text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    html.dark .skeuo-bubble-sent {
+        background: 
+            linear-gradient(to bottom, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.4) 100%),
+            var(--primary-main) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+        color: #f8fafc !important;
+        text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5) !important;
+    }
+
+    .skeuo-scrollbar::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+
+    .skeuo-scrollbar::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.03);
+        border-radius: 9999px;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .skeuo-scrollbar::-webkit-scrollbar-thumb {
+        background: linear-gradient(to bottom, #d4d4d8, #a1a1aa);
+        border-radius: 9999px;
+        border: 1px solid #71717a;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .skeuo-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(to bottom, #a1a1aa, #71717a);
+    }
+
+    html.dark .skeuo-scrollbar::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.3);
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    html.dark .skeuo-scrollbar::-webkit-scrollbar-thumb {
+        background: linear-gradient(to bottom, #475569, #334155);
+        border: 1px solid #1e293b;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    html.dark .skeuo-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(to bottom, #64748b, #475569);
+    }
+
+    .skeuo-segmented-track {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        border-radius: 14px;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(255, 255, 255, 0.8);
+        gap: 4px;
+    }
+
+    .skeuo-segmented-item {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 6px 14px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #475569;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        box-shadow: none;
+        overflow: hidden;
+        outline: none;
+        transition: color 150ms ease-out, background-color 150ms ease-out, filter 150ms ease-out;
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+    }
+
+    .skeuo-segmented-item:not(.skeuo-segmented-item-active):hover {
+        color: #0f172a;
+        background: rgba(226, 232, 240, 0.4);
+        border-color: transparent;
+        box-shadow: none;
+    }
+
+    .skeuo-segmented-item:focus,
+    .skeuo-segmented-item:focus-visible {
+        outline: none;
+    }
+
+    .skeuo-segmented-item-active {
+        color: #ffffff !important;
+        font-weight: 600;
+        background: linear-gradient(to bottom, #1d8cf8 0%, #0071e3 50%, #0064cc 100%);
+        border: 1px solid rgba(0, 113, 227, 0.4);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.45),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+            0 2px 6px rgba(0, 113, 227, 0.35);
+        text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .skeuo-segmented-item-active:hover {
+        color: #ffffff !important;
+        filter: brightness(1.04);
+    }
+
+    .skeuo-segmented-item-active:active {
+        transform: translateY(0.5px);
+        box-shadow: 
+            inset 0 1px 2px rgba(0, 0, 0, 0.25),
+            0 1px 2px rgba(0, 113, 227, 0.25);
+    }
+
+    .dark .skeuo-segmented-track,
+    html.dark .skeuo-segmented-track {
+        background: rgba(15, 23, 42, 0.8);
+        border-color: rgba(51, 65, 85, 0.6);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .dark .skeuo-segmented-item,
+    html.dark .skeuo-segmented-item {
+        color: #94a3b8;
+        background: transparent;
+        border: 1px solid transparent;
+        box-shadow: none;
+        overflow: hidden;
+    }
+
+    .dark .skeuo-segmented-item:not(.skeuo-segmented-item-active):hover,
+    html.dark .skeuo-segmented-item:not(.skeuo-segmented-item-active):hover {
+        color: #f1f5f9;
+        background: rgba(30, 41, 59, 0.4);
+        border-color: transparent;
+        box-shadow: none;
+    }
+
+    .dark .skeuo-segmented-item:focus,
+    html.dark .skeuo-segmented-item:focus,
+    .dark .skeuo-segmented-item:focus-visible,
+    html.dark .skeuo-segmented-item:focus-visible {
+        outline: none;
+    }
+
+    .dark .skeuo-segmented-item-active,
+    html.dark .skeuo-segmented-item-active {
+        color: #ffffff !important;
+        background: linear-gradient(to bottom, #0284c7 0%, #0369a1 100%);
+        border: 1px solid rgba(2, 132, 199, 0.4);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.3),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+            0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .dark .skeuo-segmented-item-active:hover,
+    html.dark .skeuo-segmented-item-active:hover {
+        color: #ffffff !important;
+        filter: brightness(1.05);
+    }
+
+    .skeuo-well {
+        background: rgba(241, 245, 249, 0.75);
+        border: 1px solid rgba(203, 213, 225, 0.95);
+        border-top-color: rgba(148, 163, 184, 0.75);
+        border-bottom-color: rgba(148, 163, 184, 0.65);
+        border-radius: 14px;
+        box-shadow: 
+            inset 0 1.5px 3px rgba(15, 23, 42, 0.08),
+            inset 0 2px 6px rgba(15, 23, 42, 0.04),
+            0 1px 0 #ffffff;
+    }
+
+    .skeuo-surface-orb-badge {
+        border-radius: 9999px;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+        border: 1px solid rgba(203, 213, 225, 0.7);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            0 2px 5px rgba(15, 23, 42, 0.06);
+    }
+
+    .skeuo-avatar-badge {
+        border-radius: 14px;
+        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.6),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+            0 2px 5px rgba(2, 132, 199, 0.35);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+    }
+
+    html.dark .skeuo-well {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(51, 65, 85, 0.7);
+        border-top-color: rgba(15, 23, 42, 0.9);
+        border-bottom-color: rgba(255, 255, 255, 0.12);
+        border-radius: 14px;
+        box-shadow: 
+            inset 0 1.5px 3px rgba(0, 0, 0, 0.45),
+            inset 0 2px 6px rgba(0, 0, 0, 0.25),
+            0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    html.dark .skeuo-surface-orb-badge {
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        border: 1px solid rgba(51, 65, 85, 0.7);
+        box-shadow: 
+            inset 0 1px 0 rgba(255, 255, 255, 0.1),
+            0 2px 5px rgba(0, 0, 0, 0.4);
+    }
+
+    .skeuo-table-head {
+        background: linear-gradient(180deg, #f8fafc 0%, #edf2f7 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .skeuo-table-head th {
+        padding: 14px 24px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #64748b;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+        border-bottom: 1px solid #cbd5e1;
+    }
+
+    html.dark .skeuo-table-head {
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    html.dark .skeuo-table-head th {
+        color: #94a3b8;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+        border-bottom: 1px solid #334155;
+    }
+
+    .animate-skeuo-shimmer {
+        animation: skeuo-shimmer 2s infinite linear;
+    }
+
+    .aero-glass-card {
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.94);
+        box-shadow:
+            inset 0 1.5px 0 #ffffff,
+            0 10px 40px rgba(0, 0, 0, 0.08);
+    }
+
+    html.dark .aero-glass-card,
+    .dark .aero-glass-card {
+        background: rgba(15, 23, 42, 0.82);
+        border: 1px solid rgba(51, 65, 85, 0.72);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .skeuo-admin-input {
+        background: #fafafa;
+        border: 1px solid #cbd5e1;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+        transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .skeuo-admin-input:focus {
+        outline: none;
+        border-color: #0284c7;
+        box-shadow:
+            inset 0 2px 4px rgba(0, 0, 0, 0.08),
+            0 0 0 3px rgba(56, 189, 248, 0.28);
+    }
+
+    html.dark .skeuo-admin-input,
+    .dark .skeuo-admin-input {
+        background: rgba(15, 23, 42, 0.85);
+        border-color: rgba(51, 65, 85, 0.85);
+        color: #e2e8f0;
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    .admin-nav-pill-active {
+        background: linear-gradient(180deg, #0275d8 0%, #005bb5 100%);
+        box-shadow:
+            inset 0 1.5px 0 rgba(147, 197, 253, 0.55),
+            0 3px 10px rgba(0, 113, 227, 0.28);
+    }
+
+    html.dark .admin-nav-pill-active,
+    .dark .admin-nav-pill-active {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+        box-shadow:
+            inset 0 1px 0 rgba(125, 211, 252, 0.35),
+            0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .admin-badge-blue {
+        background: linear-gradient(180deg, #60cefb 0%, #0284c7 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .admin-badge-purple {
+        background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .admin-badge-red {
+        background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .admin-badge-green {
+        background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .admin-badge-cyan {
+        background: linear-gradient(180deg, #22d3ee 0%, #0891b2 100%);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .aero-category-active {
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1.5px solid #0284c7;
+        box-shadow:
+            inset 0 1.5px 0 #ffffff,
+            0 0 0 3px rgba(56, 189, 248, 0.18),
+            0 10px 30px rgba(2, 132, 199, 0.12);
+    }
+
+    html.dark .aero-category-active,
+    .dark .aero-category-active {
+        background: rgba(15, 23, 42, 0.9);
+        border: 1.5px solid #38bdf8;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            0 0 0 3px rgba(56, 189, 248, 0.2),
+            0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+}
+
+@keyframes skeuo-shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+}

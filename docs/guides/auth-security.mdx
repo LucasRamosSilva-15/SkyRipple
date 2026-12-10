@@ -1,0 +1,322 @@
+---
+title: "Segurança & Autenticação"
+sidebarTitle: "Segurança & JWT"
+description: "Padrões de segurança, criptografia com Argon2id, autenticação híbrida com Google OAuth (Supabase), tokens JWT e proteção de rotas."
+---
+
+A segurança da SkyRipple API é baseada no baseline **CIS Controls IG1 & OWASP ASVS (Application Security Verification Standard)**:
+* **Criptografia de Senhas**: Padrão-ouro **Argon2id** (64MB de memória, 3 iterações, 4 threads em paralelo) com migração automática (*auto-rehash*) de hashes legados `bcrypt`.
+* **Neutralização de Timing Attacks**: Comparações de credenciais e segredos em tempo constante via `crypto.timingSafeEqual` com digests SHA-256.
+* **Algorithm Pinning no JWT**: Verificação forçada com algoritmo fixo `HS256` para mitigar ataques de confusão de algoritmo (`none` ou chaves públicas assimétricas).
+* **Auditoria Estruturada**: Registro de eventos de segurança (`LOGIN_FAILURE`, `ROOM_MEMBER_KICKED`, `ADMIN_ACTION`) com nível, ator, IP e recurso.
+* **Rate Limiting em Camadas**: Throttling de requisições por IP na API e controle estrito em endpoints de autenticação.
+
+---
+
+## Tabela Comparativa de Autenticação
+
+O sistema opera com duas personas distintas de autenticação, refletidas no código-fonte dos middlewares `src/middleware/auth.js` e `src/middleware/adminAuth.js`:
+
+| Critério | Token de Usuário Regular | Token de Administrador |
+| :--- | :--- | :--- |
+| **Endpoint Emissor** | `POST /api/auth/login`, `/auth/register` ou `/auth/oauth-sync` | `POST /api/admin/auth` |
+| **Credenciais Exigidas** | E-mail registrado + Senha (ou sessão Google OAuth) | Chave mestra (`ADMIN_SECRET_KEY`) |
+| **Algoritmo de Hash** | **Argon2id** (fallback compatível bcrypt) ou `null` (OAuth) | `timingSafeEqual(SHA256)` |
+| **Tempo de Expiração** | **7 dias** (`expiresIn: '7d'`) | **8 horas** (`expiresIn: '8h'`) |
+| **Payload do JWT** | `{ "id": UUID, "email": string }` | `{ "id": "admin-system", "role": "admin" }` |
+| **Rate Limit Aplicado** | 10 tentativas / 15 minutos | 5 tentativas / 15 minutos |
+| **Header Requerido** | `Authorization: Bearer <token>` | `Authorization: Bearer <token>` |
+| **Middleware de Validação** | `authMiddleware` | `adminAuth` |
+| **Escopo de Permissão** | Salas, direct messages, notificações e favoritos | Gestão global, banimentos e exclusão de conteúdo |
+
+---
+
+## Anatomia do Token JWT
+
+Quando um cliente se autentica com sucesso, o backend assina o token utilizando a variável de ambiente `JWT_SECRET`. 
+
+### Payload do Usuário Regular
+```json
+{
+  "id": "e9a0c7c8-7f5b-4c01-8b29-1a3e8b09d2ef",
+  "email": "lucas@example.com",
+  "iat": 1728930000,
+  "exp": 1729534800
+}
+```
+
+### Payload do Administrador
+```json
+{
+  "id": "admin-system",
+  "role": "admin",
+  "iat": 1728930000,
+  "exp": 1728958800
+}
+```
+
+---
+
+## Como Autenticar Requisições
+
+Inclua o token precedido pelo esquema `Bearer ` no cabeçalho HTTP `Authorization`:
+
+<CodeGroup>
+```bash cURL
+curl -X GET "https://skyripple-9vqr.onrender.com/api/auth/me" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```javascript Node.js
+const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...';
+
+const res = await fetch('https://skyripple-9vqr.onrender.com/api/auth/me', {
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+});
+const profile = await res.json();
+```
+
+```python Python
+import requests
+
+token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+headers = {"Authorization": f"Bearer {token}"}
+
+res = requests.get("https://skyripple-9vqr.onrender.com/api/auth/me", headers=headers)
+profile = res.json()
+```
+</CodeGroup>
+
+---
+
+## Login de Administrador
+
+Para obter privilégios administrativos no painel e disparar operações como `/admin/users/:id/status` ou `/stats`, realize o login administrativo enviando a chave mestra:
+
+<CodeGroup>
+```bash cURL
+curl -X POST "https://skyripple-9vqr.onrender.com/api/admin/auth" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "password": "<CHAVE_MESTRA_ADMIN>"
+  }'
+```
+
+```javascript Node.js
+const adminAuthRes = await fetch('https://skyripple-9vqr.onrender.com/api/admin/auth', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ password: process.env.ADMIN_SECRET_KEY })
+});
+const { token, role } = await adminAuthRes.json();
+console.log('Autenticado com role:', role);
+```
+
+```python Python
+admin_res = requests.post(
+    "https://skyripple-9vqr.onrender.com/api/admin/auth",
+    json={"password": "minha_chave_mestra_secreta"}
+)
+admin_token = admin_res.json()["token"]
+```
+</CodeGroup>
+
+#### Resposta da Autenticação Admin (200 OK)
+
+<ResponseField name="token" type="string" required>
+  Token JWT com a claim `role: 'admin'`, válido por 8 horas.
+</ResponseField>
+
+<ResponseField name="role" type="string" required>
+  Identificador do perfil emitido (`admin`).
+</ResponseField>
+
+---
+
+## Autenticação Federada: Google OAuth (Supabase)
+
+O SkyRipple adota uma arquitetura de identidade híbrida que possibilita aos utilizadores autenticarem-se com suas credenciais tradicionais (e-mail e senha com **Argon2id**) ou com suas contas **Google Identity** através da infraestrutura de autenticação do Supabase.
+
+### 1. Topologia do Fluxo OAuth
+1. **Início do Handshake**: O utilizador clica no botão *"Continuar com a Google"* nas páginas `/login` ou `/register`. O cliente chama `supabase.auth.signInWithOAuth({ provider: 'google' })`.
+2. **Consentimento Google**: O utilizador autoriza o acesso no consent screen seguro da Google Identity.
+3. **Captura da Sessão**: Ao retornar à aplicação, o listener `supabase.auth.onAuthStateChange` captura o token de sessão e os metadados do utilizador (`full_name`, `avatar_url`, `email`).
+4. **Sincronização com o Backend**: O frontend despacha uma requisição `POST /api/auth/oauth-sync` enviando `{ email, name, avatar_url }`.
+5. **Emissão de Token Nativo**: O backend SkyRipple cria o utilizador (se inexistente) ou atualiza nome e foto de perfil, emitindo um **JWT nativo de 7 dias** assinado com `JWT_SECRET`.
+
+### 2. Modelo de Segurança sem Senha
+- Para utilizadores criados via Google OAuth, a coluna `password` permanece `NULL`.
+- Tentativas de autenticação tradicional (`POST /api/auth/login`) são interceptadas e impedidas caso a conta não possua senha cadastrada, protegendo o utilizador contra invasões por dicionário.
+- O endpoint `/auth/oauth-sync` é estritamente protegido pelo limitador de taxa `authLimiter` (máximo de 10 chamadas por IP a cada 15 minutos).
+
+<CodeGroup>
+```bash cURL
+curl -X POST "https://skyripple-9vqr.onrender.com/api/auth/oauth-sync" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "lucas@gmail.com",
+    "name": "Lucas Ramos",
+    "avatar_url": "https://lh3.googleusercontent.com/a/ACg8oc..."
+  }'
+```
+
+```javascript Frontend (React / Supabase)
+import { supabase } from './services/supabase';
+
+export const loginWithGoogle = async () => {
+  await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin }
+  });
+};
+
+export const syncWithBackend = async (sessionUser) => {
+  const res = await fetch('https://skyripple-9vqr.onrender.com/api/auth/oauth-sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: sessionUser.email,
+      name: sessionUser.user_metadata?.full_name || sessionUser.user_metadata?.name,
+      avatar_url: sessionUser.user_metadata?.avatar_url
+    })
+  });
+  const { user, token } = await res.json();
+  localStorage.setItem('chat_token', token);
+  return user;
+};
+```
+</CodeGroup>
+
+### 3. Sincronização Automática via Database Trigger (PostgreSQL)
+Para implementações onde a base de dados PostgreSQL é compartilhada diretamente com o Supabase, o repositório disponibiliza o script `backend/src/database/supabase_oauth_trigger.sql`.
+
+A função plpgsql `public.handle_new_oauth_user()` é acionada automaticamente após cada inserção em `auth.users`, replicando o registro para `public.users` e `public.profiles` com resolução inteligente de nomes e avatares:
+```sql
+CREATE OR REPLACE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_oauth_user();
+```
+
+---
+
+## Autenticação em Conexões WebSockets
+
+O servidor WebSocket (Socket.io) do SkyRipple intercepta a conexão no handshake inicial e rejeita clientes que não forneçam um token válido:
+
+```javascript
+import { io } from "socket.io-client";
+
+const socket = io("https://skyripple-9vqr.onrender.com", {
+  auth: {
+    token: "<SEU_TOKEN_JWT>"
+  },
+  transports: ["websocket", "polling"]
+});
+
+socket.on("connect_error", (error) => {
+  console.error("Conexão recusada:", error.message);
+});
+```
+
+---
+
+## Verificação em Duas Etapas & Recuperação via Código OTP
+
+O SkyRipple implementa fluxos numéricos de verificação através do componente tátil `OtpCodeInput`:
+
+### 1. Cadastro em Duas Etapas (Código OTP de 6 Dígitos)
+* **Etapa 1**: O usuário submete nome, e-mail e senha. O sistema dispara `supabase.auth.signUp({ email, password })`.
+* **Etapa 2**: O Supabase emite um código numérico de 6 dígitos para o e-mail cadastrado.
+* **Validação**: O usuário digita o código em 6 ranhuras numéricas. O cliente valida via `supabase.auth.verifyOtp({ email, token, type: 'signup' })`.
+* **Conclusão**: O backend registra o usuário em `POST /api/auth/register`, gravando o token JWT retornado.
+* **Reenvio com Timer**: Um contador regressivo de 60 segundos bloqueia requisições repetidas e habilita reenvio seguro.
+
+### 2. Recuperação de Senha (Código OTP de 8 Dígitos)
+* **Solicitação**: O usuário informa o e-mail em `/forgot-password`, chamando `supabase.auth.resetPasswordForEmail`.
+* **Validação em 8 Slots**: O e-mail recebe um código numérico de 8 dígitos validado pelo seletor `OtpCodeInput` com propriedade `length={8}` via `supabase.auth.verifyOtp({ email, token, type: 'recovery' })`.
+* **Atualização**: Estabelecida a sessão de recuperação, o usuário define sua nova senha via `supabase.auth.updateUser({ password })`.
+
+### 3. Autenticação Mobile com Deep Linking (`skyripple://auth/callback`)
+No aplicativo nativo Android (Capacitor 8), o login federado com Google utiliza uma ponte por URL Scheme:
+* O usuário clica em **Continuar com Google** no aplicativo móvel.
+* O fluxo é aberto no navegador do dispositivo para autorização OAuth do Supabase.
+* Após sucesso, o Supabase redireciona para `skyripple://auth/callback#access_token=...`.
+* O listener `@capacitor/app` (`appUrlOpen`) captura a URL, extrai o token e sincroniza o perfil chamando `POST /api/auth/oauth-sync`, concedendo acesso transparente e seguro sem exibir telas intermediárias de consentimento no app.
+
+---
+
+## Criptografia Ponta a Ponta (E2EE) & Acordo de Chaves Públicas
+
+Nas mensagens diretas privadas (Directs 1x1), o SkyRipple garante confidencialidade absoluta através da **Web Crypto API**:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Alice as Navegador de Alice
+    participant API as Backend REST (/api/directs)
+    actor Bob as Navegador de Bob
+
+    Alice->>Alice: Gera par de chaves ECDH P-256 no dispositivo
+    Alice->>API: PUT /api/directs/keys { publicKey: JWK_Alice }
+    Bob->>Bob: Gera par de chaves ECDH P-256 no dispositivo
+    Bob->>API: PUT /api/directs/keys { publicKey: JWK_Bob }
+
+    Alice->>API: GET /api/directs/keys/{bobId}
+    API-->>Alice: Retorna JWK_Bob
+    Alice->>Alice: Deriva segredo simétrico compartilhado via HKDF
+    Alice->>Alice: Cifra mensagem com AES-GCM-256 gerando envelope 'e2ee:v1:...'
+    Alice->>Bob: Transmite envelope cifrado via Socket.io (Servidor Cego)
+    Bob->>Bob: Deriva a mesma chave simétrica e decifra localmente
+```
+
+* **Servidor Cego**: O backend armazena apenas a chave pública no perfil do usuário e trafega envelopes cifrados `e2ee:v1:IV_Base64:Ciphertext_Base64` sem acesso ao texto plano.
+* **Endpoints de Chaves**:
+  - `PUT /api/directs/keys`: Registra ou atualiza a chave pública ECDH P-256 (JWK) do usuário autenticado.
+  - `GET /api/directs/keys/:userId`: Retorna a chave pública de um usuário para acordo criptográfico.
+
+---
+
+## Rotina Resiliente de Logout
+
+Para assegurar que nenhuma credencial persista em dispositivos públicos ou após encerramento de sessão, a rotina de logout executa:
+1. **Timeout Defensivo**: Executa `supabase.auth.signOut()` encapsulado em `Promise.race` com timeout máximo de 2.000 ms, impedindo que lentidões na rede congelem a interface.
+2. **Expurgo de Armazenamento Local**: Limpeza estrita de chaves de autenticação (`chat_token`, `chat_user`, `admin_token`) no `localStorage` e `sessionStorage`.
+3. **Desconexão de WebSocket**: Invocação imediata de `socket.disconnect()` e remoção do token do handshake.
+4. **Disparo de Evento Global**: Emissão do evento nativo `profileUpdated` e redirecionamento limpo para `/login`.
+
+---
+
+## Tratamento de Falhas e Respostas de Erro
+
+O middleware retorna códigos HTTP padronizados para garantir previsibilidade na integração:
+
+<AccordionGroup>
+  <Accordion title="Erro 401 Unauthorized (Token não fornecido ou inválido)">
+    Disparado quando o cabeçalho `Authorization` está ausente, não segue o padrão `Bearer <token>` ou contém assinatura expirada.
+    ```json
+    {
+      "error": "Acesso negado. Token não fornecido."
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Erro 403 Forbidden (Acesso negado para admin)">
+    Disparado quando um usuário autenticado com perfil regular tenta acessar rotas restritas em `/api/admin/*`.
+    ```json
+    {
+      "error": "Acesso restrito para administradores."
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Erro 429 Too Many Requests (Rate limit excedido)">
+    Disparado quando ocorrem mais de 10 tentativas de login comum ou 5 tentativas de login admin em 15 minutos.
+    ```json
+    {
+      "error": "Muitas tentativas de admin. Bloqueado por 15 minutos."
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

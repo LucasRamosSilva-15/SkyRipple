@@ -1,0 +1,14 @@
+# Arquivos que vão ser ignorados pelo git
+node_modules/
+.env
+dist/
+.DS_Store
+frontend/src/pages/LayoutDemo.jsx
+frontend/src/pages/LayoutDemo1.jsx
+AGENTS.md
+# Playwright
+e2e/results/
+e2e/report/
+skyripple-desktop-1.0.0-1.x86_64.rpm
+skyripple-desktop_1.0.0_amd64.deb
+skyripple-desktop_1.0.0.exe

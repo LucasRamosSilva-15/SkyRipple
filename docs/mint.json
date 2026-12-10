@@ -1,0 +1,197 @@
+{
+  "$schema": "https://mintlify.com/schema.json",
+  "name": "SkyRipple API & UI",
+  "logo": {
+    "dark": "/logo/dark.svg",
+    "light": "/logo/light.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#2563EB",
+    "light": "#60A5FA",
+    "dark": "#1D4ED8",
+    "anchors": {
+      "from": "#3B82F6",
+      "to": "#1D4ED8"
+    }
+  },
+  "topbarLinks": [
+    {
+      "name": "GitHub",
+      "url": "https://github.com/LucasRamosSilva-15/WebChat"
+    }
+  ],
+  "topbarCtaButton": {
+    "name": "Acessar Aplicação",
+    "url": "https://skyripple-9vqr.onrender.com"
+  },
+  "tabs": [
+    {
+      "name": "Guias & Backend",
+      "url": "guides"
+    },
+    {
+      "name": "Frontend & UI",
+      "url": "frontend"
+    },
+    {
+      "name": "Referência da API",
+      "url": "api-reference"
+    }
+  ],
+  "navigation": [
+    {
+      "group": "Visão Geral",
+      "pages": [
+        "guides/overview",
+        "guides/quickstart"
+      ]
+    },
+    {
+      "group": "Segurança & Autenticação",
+      "pages": [
+        "guides/auth-security"
+      ]
+    },
+    {
+      "group": "Padrões de Comunicação (Erros, Paginação e Rate Limit)",
+      "pages": [
+        "guides/communication-standards",
+        "websockets"
+      ]
+    },
+    {
+      "group": "Webhooks",
+      "pages": [
+        "guides/webhooks"
+      ]
+    },
+    {
+      "group": "Arquitetura & Design System",
+      "pages": [
+        "frontend/architecture",
+        "frontend/mobile",
+        "frontend/pages",
+        "frontend/tailwind-tokens"
+      ]
+    },
+    {
+      "group": "Componentes de Interface",
+      "pages": [
+        "frontend/components-overview",
+        "frontend/components/button",
+        "frontend/components/input",
+        "frontend/components/modal",
+        "frontend/components/chat-bubble",
+        "frontend/components/avatar",
+        "frontend/components/notifications"
+      ]
+    },
+    {
+      "group": "Visão Geral da API",
+      "pages": [
+        "api-reference/index"
+      ]
+    },
+    {
+      "group": "Autenticação & Contas",
+      "pages": [
+        "api-reference/auth/register",
+        "api-reference/auth/login",
+        "api-reference/auth/oauth-sync",
+        "api-reference/auth/me",
+        "api-reference/auth/delete-me"
+      ]
+    },
+    {
+      "group": "Salas de Chat (Rooms)",
+      "pages": [
+        "api-reference/rooms/list",
+        "api-reference/rooms/create",
+        "api-reference/rooms/get",
+        "api-reference/rooms/update",
+        "api-reference/rooms/join",
+        "api-reference/rooms/members",
+        "api-reference/rooms/role",
+        "api-reference/rooms/kick",
+        "api-reference/rooms/transfer-ownership",
+        "api-reference/rooms/delete"
+      ]
+    },
+    {
+      "group": "Mensagens Diretas (Directs)",
+      "pages": [
+        "api-reference/directs/list-conversations",
+        "api-reference/directs/create-conversation",
+        "api-reference/directs/list-messages",
+        "api-reference/directs/send-message",
+        "api-reference/directs/delete-conversation",
+        "api-reference/directs/list-users",
+        "api-reference/directs/set-public-key",
+        "api-reference/directs/get-public-key"
+      ]
+    },
+    {
+      "group": "Central de Notificações (Notifications)",
+      "pages": [
+        "api-reference/notifications/list",
+        "api-reference/notifications/create",
+        "api-reference/notifications/read-all",
+        "api-reference/notifications/read",
+        "api-reference/notifications/delete-all",
+        "api-reference/notifications/delete"
+      ]
+    },
+    {
+      "group": "Favoritos (Favorites)",
+      "pages": [
+        "api-reference/favorites/list",
+        "api-reference/favorites/create",
+        "api-reference/favorites/delete"
+      ]
+    },
+    {
+      "group": "Mensagens (Messages)",
+      "pages": [
+        "api-reference/messages/list",
+        "api-reference/messages/send",
+        "api-reference/messages/search",
+        "api-reference/messages/delete"
+      ]
+    },
+    {
+      "group": "Moderação & Feedbacks",
+      "pages": [
+        "api-reference/reports/create",
+        "api-reference/feedbacks/create"
+      ]
+    },
+    {
+      "group": "Painel Administrativo",
+      "pages": [
+        "api-reference/admin/auth",
+        "api-reference/admin/stats",
+        "api-reference/admin/users",
+        "api-reference/admin/update-user-status",
+        "api-reference/admin/rooms",
+        "api-reference/admin/delete-room",
+        "api-reference/admin/delete-message",
+        "api-reference/admin/reports",
+        "api-reference/admin/update-report",
+        "api-reference/admin/delete-report",
+        "api-reference/admin/feedbacks",
+        "api-reference/admin/update-feedback",
+        "api-reference/admin/delete-feedback"
+      ]
+    }
+  ],
+  "api": {
+    "baseUrl": "https://skyripple-9vqr.onrender.com/api",
+    "auth": {
+      "method": "bearer"
+    }
+  },
+  "footerSocials": {
+    "github": "https://github.com/LucasRamosSilva-15/WebChat"
+  }
+}
