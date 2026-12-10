@@ -9,6 +9,7 @@ import { removeAuthToken } from '../services/api';
 vi.mock('../services/api', () => ({
   removeAuthToken: vi.fn(),
   apiRequest: vi.fn(),
+  logoutAuthSession: vi.fn().mockResolvedValue(undefined),
   isValidAdminToken: vi.fn(() => false),
   adminApiRequest: vi.fn(),
   clearAdminSession: vi.fn()
@@ -186,25 +187,29 @@ describe('Fluxo e Rotinas de Sair da Conta (Logout)', () => {
     const originalAuth = supabase.auth;
     supabase.auth = null;
 
-    localStorage.setItem('chat_isLoggedIn', 'true');
-    localStorage.setItem('chat_token', 'token-isolado');
+    try {
+      localStorage.setItem('chat_isLoggedIn', 'true');
+      localStorage.setItem('chat_token', 'token-isolado');
 
-    render(
-      <MemoryRouter>
-        <Navbar />
-      </MemoryRouter>
-    );
+      render(
+        <MemoryRouter>
+          <Navbar />
+        </MemoryRouter>
+      );
 
-    const userAvatar = screen.getByTestId('user-avatar');
-    fireEvent.click(userAvatar);
+      const userAvatar = screen.getByTestId('user-avatar');
+      fireEvent.click(userAvatar);
 
-    const logoutButtons = screen.getAllByRole('button', { name: /sair da conta/i });
-    fireEvent.click(logoutButtons[0]);
+      const logoutButtons = screen.getAllByRole('button', { name: /sair da conta/i });
+      fireEvent.click(logoutButtons[0]);
 
-    expect(localStorage.getItem('chat_token')).toBeNull();
-    expect(removeAuthToken).toHaveBeenCalled();
-
-    supabase.auth = originalAuth;
+      await waitFor(() => {
+        expect(localStorage.getItem('chat_token')).toBeNull();
+        expect(removeAuthToken).toHaveBeenCalled();
+      });
+    } finally {
+      supabase.auth = originalAuth;
+    }
   });
 
   it('6. Garante que timeout de 2s em signOut lento não trava a saída do usuário', async () => {

@@ -20,6 +20,34 @@ export const removeAuthToken = () => {
   removeSessionValue('chat_token');
 };
 
+export const isValidAuthToken = (rawToken) => {
+  try {
+    const token = rawToken !== undefined ? rawToken : getAuthToken();
+    if (!token || typeof token !== 'string') return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    if (!payload || typeof payload !== 'object') return false;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const logoutAuthSession = async () => {
+  try {
+    if (getAuthToken()) {
+      await apiRequest('/auth/logout', { method: 'POST', timeout: 3000 });
+    }
+  } catch {
+  } finally {
+    clearAuthSession();
+  }
+};
+
 export const clearAuthSession = () => {
   clearPersistedSession();
   try {
@@ -88,7 +116,7 @@ export const apiRequest = async (endpoint, options = {}) => {
     }
 
     if (response.status === 401) {
-      const isAuthEndpoint = endpoint.startsWith('/auth/') || endpoint.startsWith('/admin/login') || endpoint === '/login';
+      const isAuthEndpoint = endpoint.startsWith('/auth/') || endpoint.startsWith('/admin/auth') || endpoint === '/login';
       if (!isAuthEndpoint && (token || errorMessage.toLowerCase().includes('token') || errorMessage.toLowerCase().includes('acesso negado'))) {
         clearAuthSession();
       }

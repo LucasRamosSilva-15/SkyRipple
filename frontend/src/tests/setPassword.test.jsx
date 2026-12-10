@@ -6,7 +6,10 @@ import PrivateRoute from '../components/PrivateRoute';
 import { apiRequest } from '../services/api';
 
 vi.mock('../services/api', () => ({
-  apiRequest: vi.fn()
+  apiRequest: vi.fn(),
+  getAuthToken: () => localStorage.getItem('chat_token'),
+  isValidAuthToken: (t) => Boolean(t),
+  clearAuthSession: vi.fn()
 }));
 
 vi.mock('../socket', () => ({

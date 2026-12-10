@@ -3,6 +3,7 @@ import { Camera, Moon, Sun, LogOut, Check, Palette } from 'lucide-react';
 import MobileHeader from '../components/mobile/MobileHeader';
 import { supabase } from '../services/supabase';
 import { socket } from '../services/socket';
+import { logoutAuthSession } from '../services/api';
 
 export default function MobileProfile({ onOpenNotifications, unreadCount = 0 }) {
   const fileInputRef = useRef(null);
@@ -162,6 +163,7 @@ export default function MobileProfile({ onOpenNotifications, unreadCount = 0 }) 
 
   const handleLogout = async () => {
     try {
+      await logoutAuthSession();
       if (supabase?.auth?.signOut) {
         await Promise.race([
           supabase.auth.signOut(),

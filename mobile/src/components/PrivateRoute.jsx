@@ -1,16 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { getAuthToken } from '../services/api';
+import { clearAuthSession, getAuthToken, isValidAuthToken } from '../services/api';
 import { getSessionValue } from '../services/sessionStorage';
 
 export default function PrivateRoute({ children }) {
   const location = useLocation();
-  const [token, setToken] = useState(() => getAuthToken());
+  const [hasValidToken, setHasValidToken] = useState(() => isValidAuthToken(getAuthToken()));
   const [needsPassword, setNeedsPassword] = useState(() => getSessionValue('chat_needsPassword') === 'true');
 
   useEffect(() => {
+    if (!isValidAuthToken(getAuthToken()) && getAuthToken()) {
+      clearAuthSession();
+      setHasValidToken(false);
+    }
+
     const syncAuth = () => {
-      setToken(getAuthToken());
+      const token = getAuthToken();
+      const valid = isValidAuthToken(token);
+      if (!valid && token) {
+        clearAuthSession();
+      }
+      setHasValidToken(valid);
       setNeedsPassword(getSessionValue('chat_needsPassword') === 'true');
     };
 
@@ -25,7 +35,7 @@ export default function PrivateRoute({ children }) {
     };
   }, []);
 
-  if (!token) {
+  if (!hasValidToken || !isValidAuthToken(getAuthToken())) {
     return <Navigate to="/login" replace />;
   }
 

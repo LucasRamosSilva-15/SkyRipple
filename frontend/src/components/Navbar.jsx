@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FaHome, FaComments, FaEnvelope, FaStar, FaUser, FaCog, FaInfoCircle, FaSignOutAlt, FaTimes, FaLightbulb, FaLifeRing, FaSlidersH, FaShieldAlt } from 'react-icons/fa';
 import { X, UserCog, LogOut } from 'lucide-react';
-import { removeAuthToken, adminApiRequest, clearAdminSession, isValidAdminToken } from '../services/api';
+import { removeAuthToken, logoutAuthSession, adminApiRequest, clearAdminSession, isValidAdminToken } from '../services/api';
 import UserAvatar from './UserAvatar';
 import NotificationsDropdown from './NotificationsDropdown';
 import { supabase } from '../services/supabase';
@@ -126,6 +126,7 @@ const Navbar = () => {
 
     const handleLogout = async () => {
         try {
+            await logoutAuthSession();
             if (supabase?.auth?.signOut) {
                 await Promise.race([
                     supabase.auth.signOut(),
@@ -157,7 +158,13 @@ const Navbar = () => {
                     key.includes('auth') ||
                     key.includes('skyripple')
                 ) {
-                    if (key !== 'chat_primaryColor' && key !== 'chat_colorMode' && key !== 'chat_bgColor' && key !== 'theme') {
+                    if (
+                        key !== 'admin_token' &&
+                        key !== 'chat_primaryColor' &&
+                        key !== 'chat_colorMode' &&
+                        key !== 'chat_bgColor' &&
+                        key !== 'theme'
+                    ) {
                         localStorage.removeItem(key);
                     }
                 }
