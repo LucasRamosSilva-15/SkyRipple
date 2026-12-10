@@ -340,7 +340,7 @@ export default function MobileRooms({ onOpenNotifications, unreadCount = 0 }) {
                     <div className="flex flex-col items-end gap-1">
                       <div className="inline-flex items-baseline gap-1 text-xs">
                         <span className="font-bold text-slate-800 dark:text-slate-100">
-                          {room.memberCount || room.members || 1}
+                          {room.members_count ?? room.memberCount ?? room.members ?? 0}
                         </span>
                         <span className="text-[11px] text-slate-400 font-normal">/ 200</span>
                       </div>

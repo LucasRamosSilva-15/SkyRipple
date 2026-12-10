@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const { User } = require('../models');
 
 class UserRepository {
@@ -21,6 +22,16 @@ class UserRepository {
 
   async countAll() {
     return await User.count();
+  }
+
+  async countActive() {
+    return await User.count({
+      where: {
+        status: {
+          [Op.notIn]: ['banned', 'suspended', 'banido', 'suspenso']
+        }
+      }
+    });
   }
 
   async countBanned() {

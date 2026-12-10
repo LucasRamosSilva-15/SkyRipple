@@ -58,8 +58,8 @@ describe('Rooms Component Integration Tests', () => {
           { id: 1, name: 'Sala Teste', description: 'Teste', category: 'Jogos', members_count: 5, created_at: new Date().toISOString() }
         ]);
       }
-      if (url === '/stats') {
-        return Promise.resolve({ total_users: 100, active_rooms: 1, pending_reports: 0 });
+      if (url === '/stats/public') {
+        return Promise.resolve({ total_users: 100, active_rooms: 1, online_users: 17 });
       }
       return Promise.resolve();
     });
@@ -77,7 +77,10 @@ describe('Rooms Component Integration Tests', () => {
     expect(screen.getByText('Sala Teste')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Jogos' })).toBeInTheDocument();
 
+    expect(screen.getByText('Usuários (Total)')).toBeInTheDocument();
     expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('Usuários Online')).toBeInTheDocument();
+    expect(screen.getByText('17')).toBeInTheDocument();
   });
 
   it('3. Trata e exibe tela de erro se a API falhar', async () => {
@@ -124,7 +127,7 @@ describe('Rooms Component Integration Tests', () => {
   it('5. Criação de Sala: Envia request para API e redireciona', async () => {
     apiRequest.mockImplementation((url, options) => {
       if (url === '/rooms' && !options) return Promise.resolve([]);
-      if (url === '/stats') return Promise.resolve({});
+      if (url === '/stats/public') return Promise.resolve({});
 
       if (url === '/rooms' && options?.method === 'POST') {
         return Promise.resolve({

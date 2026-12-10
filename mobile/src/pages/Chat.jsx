@@ -1133,7 +1133,7 @@ export default function MobileChat() {
 
   const activeOnlineCount = useMemo(() => {
     const memberOnlineCount = enhancedMembers.filter((m) => m.isOnline).length;
-    return Math.max(onlinePresence.count || 0, memberOnlineCount, 1);
+    return Math.max(onlinePresence.count || 0, memberOnlineCount);
   }, [onlinePresence.count, enhancedMembers]);
 
   const currentUserRole =

@@ -84,12 +84,20 @@ describe('Segurança Admin — /api/stats, Logout/Revogação, Brute-Force e Soc
     expect(adminRes.body).toHaveProperty('pending_reports');
     expect(adminRes.body).toHaveProperty('active_bans');
 
+    await User.create({
+      email: 'banned@example.com',
+      displayName: 'Banido',
+      password: 'hashed-password',
+      status: 'banned'
+    });
+
     const publicRes = await request(app)
       .get('/api/stats/public')
       .set('Authorization', `Bearer ${tokenA}`);
     expect(publicRes.status).toBe(200);
-    expect(publicRes.body).toHaveProperty('total_users');
+    expect(publicRes.body.total_users).toBe(2);
     expect(publicRes.body).toHaveProperty('active_rooms');
+    expect(typeof publicRes.body.online_users).toBe('number');
     expect(publicRes.body).not.toHaveProperty('pending_reports');
     expect(publicRes.body).not.toHaveProperty('active_bans');
   });

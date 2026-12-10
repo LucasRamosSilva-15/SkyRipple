@@ -252,7 +252,7 @@ const Rooms = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const ROOMS_PER_PAGE = 10;
     const [favorites, setFavorites] = useState([]);
-    const [stats, setStats] = useState({ total_users: 0, active_rooms: 0, pending_reports: 0, active_bans: 0 });
+    const [stats, setStats] = useState({ total_users: 0, active_rooms: 0, online_users: 0 });
 
     const [newRoomTitle, setNewRoomTitle] = useState('');
     const [newRoomDesc, setNewRoomDesc] = useState('');
@@ -360,13 +360,31 @@ const Rooms = () => {
 
         const fetchStats = async () => {
             try {
-                const apiStats = await apiRequest('/stats');
-                setStats(apiStats);
+                const apiStats = await apiRequest('/stats/public');
+                if (apiStats && typeof apiStats === 'object') {
+                    setStats(prev => ({ ...prev, ...apiStats }));
+                }
             } catch (err) {
                 console.error("Erro ao carregar estatísticas:", err);
             }
         };
         fetchStats();
+
+        const handleOnlineUsersList = (onlineIds) => {
+            if (Array.isArray(onlineIds)) {
+                setStats(prev => ({ ...prev, online_users: onlineIds.length }));
+            }
+        };
+        const handleGlobalPresence = (payload) => {
+            if (Array.isArray(payload?.onlineUserIds)) {
+                setStats(prev => ({ ...prev, online_users: payload.onlineUserIds.length }));
+            }
+        };
+
+        if (socket?.on) {
+            socket.on('online_users_list', handleOnlineUsersList);
+            socket.on('global_presence_updated', handleGlobalPresence);
+        }
 
         const savedFavorites = localStorage.getItem('chat_favorites');
         if (savedFavorites) {
@@ -374,6 +392,13 @@ const Rooms = () => {
                 setFavorites(JSON.parse(savedFavorites));
             } catch (e) { }
         }
+
+        return () => {
+            if (socket?.off) {
+                socket.off('online_users_list', handleOnlineUsersList);
+                socket.off('global_presence_updated', handleGlobalPresence);
+            }
+        };
 
     }, []);
 
@@ -515,11 +540,11 @@ const Rooms = () => {
             iconVariant: "green"
         },
         {
-            title: "Reportes Pendentes",
-            value: stats.pending_reports,
-            subtext: <span className="text-[#86868b] dark:text-[#94a3b8]">Requer atenção</span>,
-            icon: FaExclamationTriangle,
-            iconVariant: "red"
+            title: "Usuários Online",
+            value: stats.online_users ?? 0,
+            subtext: <span className="text-[#86868b] dark:text-[#94a3b8]">Conectados em tempo real</span>,
+            icon: FaUsers,
+            iconVariant: "blue"
         }
     ];
 
