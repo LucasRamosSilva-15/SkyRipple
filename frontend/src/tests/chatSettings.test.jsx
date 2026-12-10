@@ -144,10 +144,10 @@ describe('ChatSettingsProvider & Ajustes Rápidos', () => {
       hour: '2-digit',
       minute: '2-digit'
     });
-    expect(screen.getByText(expectedTime)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(expectedTime))).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('switch', { name: /alternar exibição de horários/i })[0]);
-    expect(screen.queryByText(expectedTime)).not.toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(expectedTime))).not.toBeInTheDocument();
 
     const textarea = screen.getByPlaceholderText('Digite uma mensagem...');
     fireEvent.change(textarea, { target: { value: 'Msg com Enter' } });

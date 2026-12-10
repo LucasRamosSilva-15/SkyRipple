@@ -112,7 +112,7 @@ export const apiRequest = async (endpoint, options = {}) => {
         }
 
         if (response.status === 401) {
-            const isAuthEndpoint = endpoint.startsWith('/auth/') || endpoint.startsWith('/admin/login') || endpoint === '/login';
+            const isAuthEndpoint = endpoint.startsWith('/auth/') || endpoint.startsWith('/admin/auth') || endpoint === '/login';
             if (!isAuthEndpoint && (token || errorMessage.toLowerCase().includes('token') || errorMessage.toLowerCase().includes('acesso negado'))) {
                 clearAuthSession();
             }
@@ -125,6 +125,85 @@ export const apiRequest = async (endpoint, options = {}) => {
     }
 
     return response.json();
+};
+
+export const isValidAdminToken = (rawToken) => {
+    try {
+        const token = rawToken !== undefined ? rawToken : localStorage.getItem('admin_token');
+        if (!token || typeof token !== 'string') return false;
+        const parts = token.split('.');
+        if (parts.length !== 3) return false;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+        const payload = JSON.parse(atob(padded));
+        if (!payload || payload.role !== 'admin') return false;
+        if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) return false;
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const clearAdminSession = () => {
+    try {
+        localStorage.removeItem('admin_token');
+        window.dispatchEvent(new Event('adminSessionChanged'));
+    } catch {
+    }
+};
+
+export const adminApiRequest = async (endpoint, options = {}) => {
+    const adminToken = localStorage.getItem('admin_token');
+    const headers = {
+        'Content-Type': 'application/json',
+        ...options.headers,
+    };
+
+    if (adminToken) {
+        headers['Authorization'] = `Bearer ${adminToken}`;
+    }
+
+    const controller = new AbortController();
+    const timeoutMs = options.timeout ?? 15000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    let response;
+    try {
+        response = await fetch(`${API_URL}${endpoint}`, {
+            ...options,
+            headers,
+            signal: options.signal || controller.signal,
+        });
+    } catch (err) {
+        if (err?.name === 'AbortError') {
+            throw new Error('Tempo limite da requisição administrativa excedido.');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+
+    if (!response.ok) {
+        let errorMessage = 'Ocorreu um erro inesperado.';
+        try {
+            const errorData = await response.json();
+            errorMessage = errorData.error || errorMessage;
+        } catch {
+            errorMessage = response.statusText || errorMessage;
+        }
+
+        if ((response.status === 401 || response.status === 403) && endpoint !== '/admin/auth') {
+            clearAdminSession();
+        }
+
+        const error = new Error(errorMessage);
+        error.status = response.status;
+        error.response = { status: response.status };
+        throw error;
+    }
+
+    const text = await response.text();
+    return text ? JSON.parse(text) : {};
 };
 
 export const checkBackendHealth = async () => {

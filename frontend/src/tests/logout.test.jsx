@@ -8,7 +8,10 @@ import { removeAuthToken } from '../services/api';
 
 vi.mock('../services/api', () => ({
   removeAuthToken: vi.fn(),
-  apiRequest: vi.fn()
+  apiRequest: vi.fn(),
+  isValidAdminToken: vi.fn(() => false),
+  adminApiRequest: vi.fn(),
+  clearAdminSession: vi.fn()
 }));
 
 vi.mock('../socket', () => ({

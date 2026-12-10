@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { adminApiRequest, clearAdminSession } from '../services/api';
 import {
     FiAlertCircle,
     FiAlertTriangle,
@@ -13,6 +15,7 @@ import {
     FiImage,
     FiInfo,
     FiLayers,
+    FiLogOut,
     FiMessageCircle,
     FiMessageSquare,
     FiSearch,
@@ -26,6 +29,7 @@ import {
 } from 'react-icons/fi';
 
 const Admin = () => {
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('denuncias');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedItem, setSelectedItem] = useState(null);
@@ -46,31 +50,60 @@ const Admin = () => {
     const [isEditingReason, setIsEditingReason] = useState(false);
     const [editedReason, setEditedReason] = useState('');
     const [isSavingStatus, setIsSavingStatus] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [adminNotice, setAdminNotice] = useState(null);
 
     useEffect(() => {
+        if (!adminNotice) return undefined;
+        const timer = setTimeout(() => setAdminNotice(null), 5000);
+        return () => clearTimeout(timer);
+    }, [adminNotice]);
+
+    const handleAdminAuthError = (err) => {
+        if (err?.status === 401 || err?.status === 403) {
+            clearAdminSession();
+            navigate('/admin-login', { replace: true });
+            return true;
+        }
+        return false;
+    };
+
+    const handleAdminLogout = async () => {
+        setIsLoggingOut(true);
+        try {
+            await adminApiRequest('/admin/logout', { method: 'POST' });
+        } catch {
+        } finally {
+            clearAdminSession();
+            setIsLoggingOut(false);
+            navigate('/admin-login', { replace: true });
+        }
+    };
+
+    useEffect(() => {
+        let cancelled = false;
         const fetchStats = async () => {
-            const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-            const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
             try {
-                const res = await fetch(`${apiBaseUrl}/stats`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await adminApiRequest('/stats');
+                if (!cancelled && data) {
                     setGlobalStats(data);
                 }
             } catch (err) {
-                console.error('Erro ao buscar estatísticas:', err);
+                if (!cancelled && !handleAdminAuthError(err)) {
+                    console.error('Erro ao buscar estatísticas:', err);
+                }
             }
         };
         fetchStats();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     useEffect(() => {
+        let cancelled = false;
         const fetchData = async () => {
             setLoading(true);
-            const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-            const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
             let endpoint = activeTab;
             if (activeTab === 'denuncias') endpoint = 'reports';
@@ -80,39 +113,37 @@ const Admin = () => {
             if (activeTab === 'banimentos') endpoint = 'users';
 
             try {
-                const response = await fetch(`${apiBaseUrl}/admin/${endpoint}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
+                let data = await adminApiRequest(`/admin/${endpoint}`);
+                if (cancelled) return;
 
-                if (response.ok) {
-                    let data = await response.json();
-
-                    if (activeTab === 'banimentos') {
-                        data = data.filter(u => u.status === 'Banido').map(u => ({ ...u, user: u.name, type: 'banimento', date: u.created_at }));
-                    } else if (activeTab === 'usuarios') {
-                        data = data.map(u => ({ ...u, user: u.name, type: 'usuario', date: u.created_at }));
-                    } else if (activeTab === 'denuncias') {
-                        data = data.map(d => ({ ...d, date: d.created_at, type: 'denuncia', user: d.user?.displayName || d.user?.name || 'Desconhecido' }));
-                    } else if (activeTab === 'feedbacks') {
-                        data = data.map(f => ({ ...f, date: f.created_at, type: 'feedback', user: f.user?.displayName || f.user?.name || 'Desconhecido' }));
-                    } else if (activeTab === 'salas') {
-                        data = data.map(s => ({ ...s, date: s.created_at, usersCount: s.members_count ?? 0, type: 'sala' }));
-                    }
-
-                    setAdminData(prev => ({ ...prev, [activeTab]: data }));
-                } else if (response.status === 401 || response.status === 403) {
-                    localStorage.removeItem('admin_token');
-                    alert('Sua sessão de administrador expirou (limite de 8 horas) ou é inválida. Por favor, faça login novamente para continuar.');
-                    window.location.href = '/admin-login';
-                } else {
-                    console.error('--- ADMIN FETCH ERROR ---', response.status, await response.text());
+                if (activeTab === 'banimentos') {
+                    data = data.filter(u => u.status === 'Banido').map(u => ({ ...u, user: u.name, type: 'banimento', date: u.created_at }));
+                } else if (activeTab === 'usuarios') {
+                    data = data.map(u => ({ ...u, user: u.name, type: 'usuario', date: u.created_at }));
+                } else if (activeTab === 'denuncias') {
+                    data = data.map(d => ({ ...d, date: d.created_at, type: 'denuncia', user: d.user?.displayName || d.user?.name || 'Desconhecido' }));
+                } else if (activeTab === 'feedbacks') {
+                    data = data.map(f => ({ ...f, date: f.created_at, type: 'feedback', user: f.user?.displayName || f.user?.name || 'Desconhecido' }));
+                } else if (activeTab === 'salas') {
+                    data = data.map(s => ({ ...s, date: s.created_at, usersCount: s.members_count ?? 0, type: 'sala' }));
                 }
+
+                setAdminData(prev => ({ ...prev, [activeTab]: data }));
             } catch (err) {
-                console.error('Erro ao buscar dados:', err);
+                if (!cancelled && !handleAdminAuthError(err)) {
+                    console.error('Erro ao buscar dados:', err);
+                    setAdminNotice({ type: 'error', text: err?.message || 'Erro ao carregar dados administrativos.' });
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
-            setLoading(false);
         };
         fetchData();
+        return () => {
+            cancelled = true;
+        };
     }, [activeTab]);
 
     useEffect(() => {
@@ -125,56 +156,48 @@ const Admin = () => {
 
     const handleAction = async () => {
         if (!selectedItem) return;
-        const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
         try {
             if (selectedItem.type === 'usuario' || selectedItem.type === 'banimento' || selectedItem.type === 'denuncia') {
                 const newStatus = selectedItem.status === 'Banido' ? 'Ativo' : 'Banido';
-                const idToBan = selectedItem.type === 'banimento'
-                    ? selectedItem.user_id || selectedItem.id
-                    : (selectedItem.user_id || selectedItem.id);
+                const idToBan = selectedItem.user_id || selectedItem.id;
 
-                const res = await fetch(`${apiBaseUrl}/admin/users/${idToBan}/status`, {
+                await adminApiRequest(`/admin/users/${idToBan}/status`, {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: newStatus })
                 });
 
-                if (res.ok) {
+                setAdminData(prev => {
+                    const newData = { ...prev };
+                    if (newData.usuarios) newData.usuarios = newData.usuarios.map(u => u.id === idToBan ? { ...u, status: newStatus } : u);
+                    if (newData.banimentos && newStatus === 'Ativo') {
+                        newData.banimentos = newData.banimentos.filter(u => u.id !== idToBan);
+                    }
+                    return newData;
+                });
+                setSelectedItem(prev => ({ ...prev, status: newStatus }));
+            } else if (selectedItem.type === 'sala') {
+                if (window.confirm('Tem certeza que deseja apagar esta sala? Esta ação não pode ser desfeita.')) {
+                    await adminApiRequest(`/admin/rooms/${selectedItem.id}`, {
+                        method: 'DELETE'
+                    });
+
                     setAdminData(prev => {
                         const newData = { ...prev };
-                        if (newData.usuarios) newData.usuarios = newData.usuarios.map(u => u.id === idToBan ? { ...u, status: newStatus } : u);
-                        if (newData.banimentos && newStatus === 'Ativo') {
-                            newData.banimentos = newData.banimentos.filter(u => u.id !== idToBan);
+                        if (newData.salas) {
+                            newData.salas = newData.salas.filter(s => s.id !== selectedItem.id);
                         }
                         return newData;
                     });
-                    setSelectedItem(prev => ({ ...prev, status: newStatus }));
-                }
-            } else if (selectedItem.type === 'sala') {
-                if (window.confirm('Tem certeza que deseja apagar esta sala? Esta ação não pode ser desfeita.')) {
-                    const res = await fetch(`${apiBaseUrl}/admin/rooms/${selectedItem.id}`, {
-                        method: 'DELETE',
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-
-                    if (res.ok) {
-                        setAdminData(prev => {
-                            const newData = { ...prev };
-                            if (newData.salas) {
-                                newData.salas = newData.salas.filter(s => s.id !== selectedItem.id);
-                            }
-                            return newData;
-                        });
-                        setSelectedItem(null);
-                    } else {
-                        alert('Erro ao apagar sala.');
-                    }
+                    setSelectedItem(null);
+                    setAdminNotice({ type: 'success', text: 'Sala removida com sucesso.' });
                 }
             }
         } catch (err) {
-            console.error('Erro na ação:', err);
+            if (!handleAdminAuthError(err)) {
+                console.error('Erro na ação:', err);
+                setAdminNotice({ type: 'error', text: err?.message || 'Erro ao executar ação administrativa.' });
+            }
         }
     };
 
@@ -188,19 +211,19 @@ const Admin = () => {
     const handleSaveReason = async () => {
         if (!selectedItem || !editedReason.trim()) return;
         const newReason = editedReason.trim();
-        const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
         try {
             if (selectedItem.type === 'denuncia') {
-                await fetch(`${apiBaseUrl}/admin/reports/${selectedItem.id}`, {
+                await adminApiRequest(`/admin/reports/${selectedItem.id}`, {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ reason: newReason })
                 });
             }
         } catch (err) {
-            console.error('Erro ao salvar motivo:', err);
+            if (!handleAdminAuthError(err)) {
+                console.error('Erro ao salvar motivo:', err);
+                setAdminNotice({ type: 'error', text: err?.message || 'Erro ao salvar motivo.' });
+            }
         }
 
         setSelectedItem(prev => ({ ...prev, reason: newReason }));
@@ -218,58 +241,50 @@ const Admin = () => {
     const handleStatusChange = async (newStatus) => {
         if (!selectedItem) return;
         setIsSavingStatus(true);
-        const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
-        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
         try {
             if (selectedItem.type === 'denuncia') {
                 const apiStatus = newStatus === 'Resolvido' ? 'resolved' : newStatus === 'Descartado' ? 'dismissed' : 'pending';
-                const res = await fetch(`${apiBaseUrl}/admin/reports/${selectedItem.id}`, {
+                await adminApiRequest(`/admin/reports/${selectedItem.id}`, {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: apiStatus })
                 });
-                if (res.ok) {
-                    setAdminData(prev => ({
-                        ...prev,
-                        denuncias: (prev.denuncias || []).map(d => d.id === selectedItem.id ? { ...d, status: newStatus } : d)
-                    }));
-                    setSelectedItem(prev => ({ ...prev, status: newStatus }));
-                }
+                setAdminData(prev => ({
+                    ...prev,
+                    denuncias: (prev.denuncias || []).map(d => d.id === selectedItem.id ? { ...d, status: newStatus } : d)
+                }));
+                setSelectedItem(prev => ({ ...prev, status: newStatus }));
             } else if (selectedItem.type === 'feedback') {
                 const apiStatus = newStatus === 'Resolvido' ? 'resolved' : 'pending';
-                const res = await fetch(`${apiBaseUrl}/admin/feedbacks/${selectedItem.id}`, {
+                await adminApiRequest(`/admin/feedbacks/${selectedItem.id}`, {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: apiStatus })
                 });
-                if (res.ok) {
-                    setAdminData(prev => ({
-                        ...prev,
-                        feedbacks: (prev.feedbacks || []).map(f => f.id === selectedItem.id ? { ...f, status: newStatus } : f)
-                    }));
-                    setSelectedItem(prev => ({ ...prev, status: newStatus }));
-                }
+                setAdminData(prev => ({
+                    ...prev,
+                    feedbacks: (prev.feedbacks || []).map(f => f.id === selectedItem.id ? { ...f, status: newStatus } : f)
+                }));
+                setSelectedItem(prev => ({ ...prev, status: newStatus }));
             } else if (selectedItem.type === 'usuario' || selectedItem.type === 'banimento') {
                 const idToUpdate = selectedItem.type === 'banimento' ? selectedItem.user_id || selectedItem.id : selectedItem.id;
-                const res = await fetch(`${apiBaseUrl}/admin/users/${idToUpdate}/status`, {
+                await adminApiRequest(`/admin/users/${idToUpdate}/status`, {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: newStatus })
                 });
-                if (res.ok) {
-                    setAdminData(prev => ({
-                        ...prev,
-                        usuarios: (prev.usuarios || []).map(u => u.id === idToUpdate ? { ...u, status: newStatus } : u),
-                        banimentos: newStatus === 'Ativo'
-                            ? (prev.banimentos || []).filter(u => u.id !== idToUpdate)
-                            : (prev.banimentos || [])
-                    }));
-                    setSelectedItem(prev => ({ ...prev, status: newStatus }));
-                }
+                setAdminData(prev => ({
+                    ...prev,
+                    usuarios: (prev.usuarios || []).map(u => u.id === idToUpdate ? { ...u, status: newStatus } : u),
+                    banimentos: newStatus === 'Ativo'
+                        ? (prev.banimentos || []).filter(u => u.id !== idToUpdate)
+                        : (prev.banimentos || [])
+                }));
+                setSelectedItem(prev => ({ ...prev, status: newStatus }));
             }
         } catch (err) {
-            console.error('Erro ao atualizar status:', err);
+            if (!handleAdminAuthError(err)) {
+                console.error('Erro ao atualizar status:', err);
+                setAdminNotice({ type: 'error', text: err?.message || 'Erro ao atualizar status.' });
+            }
         } finally {
             setIsSavingStatus(false);
         }
@@ -512,8 +527,39 @@ const Admin = () => {
                             <FiBell size={14} />
                             <span>Criar Aviso Global</span>
                         </button>
+                        <button
+                            type="button"
+                            onClick={handleAdminLogout}
+                            disabled={isLoggingOut}
+                            className="btn-secondary-glossy text-[13px] font-semibold px-4 py-2 inline-flex items-center justify-center gap-2 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-50"
+                        >
+                            <FiLogOut size={14} />
+                            <span>{isLoggingOut ? 'Saindo...' : 'Sair do Painel'}</span>
+                        </button>
                     </div>
                 </section>
+
+                {adminNotice && (
+                    <div
+                        role="alert"
+                        aria-live="polite"
+                        className={`px-4 py-3 rounded-2xl text-sm font-medium flex items-center justify-between gap-3 border ${
+                            adminNotice.type === 'error'
+                                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                                : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                    >
+                        <span>{adminNotice.text}</span>
+                        <button
+                            type="button"
+                            onClick={() => setAdminNotice(null)}
+                            aria-label="Fechar aviso"
+                            className="opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                            <FiX size={15} />
+                        </button>
+                    </div>
+                )}
 
                 <section aria-label="Métricas do Sistema" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch animate-fade-in-up-2">
                     <article className="aero-glass-card rounded-[24px] p-5 h-full flex items-center justify-between gap-3">

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FaHome, FaComments, FaEnvelope, FaStar, FaUser, FaCog, FaInfoCircle, FaSignOutAlt, FaTimes, FaLightbulb, FaLifeRing, FaSlidersH, FaShieldAlt } from 'react-icons/fa';
 import { X, UserCog, LogOut } from 'lucide-react';
-import { removeAuthToken } from '../services/api';
+import { removeAuthToken, adminApiRequest, clearAdminSession, isValidAdminToken } from '../services/api';
 import UserAvatar from './UserAvatar';
 import NotificationsDropdown from './NotificationsDropdown';
 import { supabase } from '../services/supabase';
@@ -61,7 +61,7 @@ const Navbar = () => {
         const loadProfile = () => {
             const loggedInStatus = localStorage.getItem('chat_isLoggedIn') === 'true';
             setIsLoggedIn(loggedInStatus);
-            setIsAdmin(!!localStorage.getItem('admin_token'));
+            setIsAdmin(isValidAdminToken());
 
             const savedName = localStorage.getItem('chat_displayName');
             if (savedName) {
@@ -86,11 +86,13 @@ const Navbar = () => {
         loadProfile();
         window.addEventListener('profileUpdated', loadProfile);
         window.addEventListener('sessionExpired', loadProfile);
+        window.addEventListener('adminSessionChanged', loadProfile);
         window.addEventListener('themeUpdated', syncTheme);
 
         return () => {
             window.removeEventListener('profileUpdated', loadProfile);
             window.removeEventListener('sessionExpired', loadProfile);
+            window.removeEventListener('adminSessionChanged', loadProfile);
             window.removeEventListener('themeUpdated', syncTheme);
         };
     }, []);
@@ -336,12 +338,18 @@ const Navbar = () => {
                                         {isAdmin && (
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    localStorage.removeItem('admin_token');
-                                                    setIsAdmin(false);
-                                                    setIsProfileOpen(false);
-                                                    alert('Você saiu do modo Administrador.');
-                                                    if (window.location.pathname.includes('/admin') && window.location.pathname !== '/admin-login') window.location.href = '/';
+                                                onClick={async () => {
+                                                    try {
+                                                        await adminApiRequest('/admin/logout', { method: 'POST' });
+                                                    } catch {
+                                                    } finally {
+                                                        clearAdminSession();
+                                                        setIsAdmin(false);
+                                                        setIsProfileOpen(false);
+                                                        if (window.location.pathname.includes('/admin') && window.location.pathname !== '/admin-login') {
+                                                            navigate('/admin-login', { replace: true });
+                                                        }
+                                                    }
                                                 }}
                                                 className="btn-secondary-glossy w-full py-2 px-3 text-xs font-semibold !text-red-600 hover:!text-red-700 dark:!text-rose-400 dark:hover:!text-rose-300 inline-flex items-center justify-center gap-2 rounded-xl transition-colors"
                                             >

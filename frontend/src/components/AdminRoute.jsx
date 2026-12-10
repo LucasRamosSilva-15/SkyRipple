@@ -1,12 +1,12 @@
 import { Navigate } from 'react-router-dom';
+import { isValidAdminToken, clearAdminSession } from '../services/api';
 
 const AdminRoute = ({ children }) => {
-  const adminToken = localStorage.getItem('admin_token');
-  
-  if (!adminToken) {
+  if (!isValidAdminToken()) {
+    clearAdminSession();
     return <Navigate to="/admin-login" replace />;
   }
-  
+
   return children;
 };
 

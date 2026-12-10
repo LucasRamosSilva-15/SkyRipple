@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { FiLock, FiEye, FiEyeOff, FiArrowRight } from 'react-icons/fi';
+import { adminApiRequest, isValidAdminToken } from '../services/api';
 
 const AdminLogin = () => {
     const [password, setPassword] = useState('');
@@ -9,29 +10,38 @@ const AdminLogin = () => {
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
+    const alreadyAuthenticated = isValidAdminToken();
+
+    useEffect(() => {
+        if (alreadyAuthenticated) {
+            navigate('/admin', { replace: true });
+        }
+    }, [alreadyAuthenticated, navigate]);
+
+    if (alreadyAuthenticated) {
+        return <Navigate to="/admin" replace />;
+    }
+
     const handleLogin = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError('');
 
         try {
-            const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-            const response = await fetch(apiUrl + '/admin/auth', {
+            const data = await adminApiRequest('/admin/auth', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password })
             });
 
-            const data = await response.json();
-
-            if (response.ok) {
+            if (data?.token) {
                 localStorage.setItem('admin_token', data.token);
-                navigate('/admin');
+                window.dispatchEvent(new Event('adminSessionChanged'));
+                navigate('/admin', { replace: true });
             } else {
-                setError(data.error || 'Senha incorreta.');
+                setError('Resposta inválida do servidor.');
             }
         } catch (err) {
-            setError('Erro ao conectar com o servidor.');
+            setError(err?.message || 'Erro ao conectar com o servidor.');
         } finally {
             setLoading(false);
         }
@@ -57,7 +67,11 @@ const AdminLogin = () => {
 
                 <form onSubmit={handleLogin} className="text-left space-y-4">
                     {error && (
-                        <div className="p-2.5 text-xs rounded-lg font-medium bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900">
+                        <div
+                            role="alert"
+                            aria-live="polite"
+                            className="p-2.5 text-xs rounded-lg font-medium bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900"
+                        >
                             {error}
                         </div>
                     )}
@@ -77,7 +91,7 @@ const AdminLogin = () => {
                                 required
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                autoComplete="off"
+                                autoComplete="current-password"
                                 className="skeuo-input w-full pl-9 pr-10 py-2.5 text-sm rounded-xl"
                             />
                             <button
