@@ -125,14 +125,13 @@ npm install
 npm run dev
 ```
 
-Você também precisará criar um arquivo `.env` na raiz da pasta `frontend`:
+Antes de iniciar, crie o arquivo `.env` do frontend a partir do modelo `frontend/.env.example`:
 
-```env
-VITE_BACKEND_URL=http://localhost:3001
-VITE_API_URL=http://localhost:3001/api
-VITE_SUPABASE_URL=sua_url_do_supabase
-VITE_SUPABASE_ANON_KEY=sua_chave_anonima_do_supabase
+```bash
+cp .env.example .env      # no Windows (PowerShell): Copy-Item .env.example .env
 ```
+
+Variáveis principais: `VITE_BACKEND_URL` (ex.: `http://localhost:3001`), `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
 
 ### Mobile (Capacitor / Android)
 
@@ -174,16 +173,22 @@ npm install
 npm run dev
 ```
 
-Crie um arquivo `.env` na raiz da pasta `backend` com as variáveis necessárias (ajuste as chaves do Supabase e o JWT_SECRET conforme o seu ambiente):
+Antes de iniciar, crie o `.env` do backend a partir do modelo `backend/.env.example` e preencha os valores:
 
-```env
-PORT=3001
-JWT_SECRET=sua_chave_secreta_aqui
-USE_MOCK_DB=false
-SUPABASE_URL=sua_url_do_supabase
-SUPABASE_ANON_KEY=sua_chave_anonima_do_supabase
-FRONTEND_URL=http://localhost:5173
+```bash
+cp .env.example .env      # no Windows (PowerShell): Copy-Item .env.example .env
 ```
+
+| Variável | Para que serve |
+|---|---|
+| `PORT` | Porta da API (padrão `3001`) |
+| `DATABASE_URL` | Conexão PostgreSQL/Supabase (em `NODE_ENV=test` usa SQLite em memória) |
+| `JWT_SECRET` | Segredo que assina os tokens JWT |
+| `ADMIN_SECRET_KEY` | Senha do administrador (gera token com papel `admin`) |
+| `FRONTEND_URL` / `CLIENT_URL` | Origens permitidas no CORS |
+| `SUPABASE_*` | Login social e código OTP por e-mail |
+
+Para um primeiro teste sem banco real, a API sobe com `NODE_ENV=test` (SQLite em memória): `node backend/e2e/server.js`.
 
 ## Testes automatizados
 
@@ -193,15 +198,58 @@ O repositório conta com cobertura abrangente de testes automatizados unitários
 # Executar todos os testes de Backend e Frontend
 npm run test
 
-# Executar apenas os testes do Backend (Jest / Supertest - 182 testes em 18 suítes)
+# Executar apenas os testes do Backend (Jest / Supertest - 203 testes em 22 suítes)
 npm run test:backend
 
-# Executar apenas os testes do Frontend (Vitest - 136 testes em 20 suítes)
+# Executar apenas os testes do Frontend (Vitest - 151 testes em 24 suítes)
 npm run test:frontend
 
 # Executar a suíte de testes ponta a ponta E2E (Playwright)
 npm run test:e2e
+
+# Executar os testes BDD de integração da API (Cucumber / Gherkin - 43 cenários)
+npm run test:bdd
 ```
+
+### Testes BDD com Cucumber
+
+Os cenários ficam em `backend/features/*.feature`, escritos em Gherkin (português), com os *step definitions* em `backend/features/step_definitions/`. Cada cenário roda contra a API real (rotas → controllers → services → ORM) usando SQLite em memória, com o banco recriado antes de cada cenário, então os testes são independentes e usam dados controlados.
+
+| Arquivo `.feature` | O que verifica |
+|---|---|
+| `autenticacao.feature` | Cadastro, login (sucesso e falhas), JWT, perfil, rotas protegidas sem token/token inválido (401) |
+| `salas.feature` | CRUD de salas e validações |
+| `mensagens.feature` | Envio, exclusão, validações e histórico paginado por cursor |
+| `favoritos.feature` | CRUD de favoritos e isolamento entre usuários |
+| `controle_acesso.feature` | Autorização: dono × usuário comum (403) × administrador, rotas `/api/admin/*` |
+
+```bash
+cd backend
+npm install
+npm run test:bdd          # executa todos os cenários
+npx cucumber-js features/autenticacao.feature   # executa uma funcionalidade
+```
+
+A execução gera as evidências em `backend/reports/cucumber-report.html` (relatório visual) e `cucumber-report.json`.
+
+## Autenticação, autorização e endpoints principais
+
+- **Cadastro e login** por e-mail e senha (`POST /api/auth/register`, `POST /api/auth/login`). Senhas são armazenadas com hash e há política de senha mínima.
+- **JWT**: o login devolve um token que o frontend envia no cabeçalho `Authorization: Bearer <token>`. Token ausente ou inválido gera **401**.
+- **Papéis (roles)**: `user` (padrão) e `admin`. O administrador entra por `POST /api/admin/auth` (senha `ADMIN_SECRET_KEY`) e acessa `/api/admin/*`. Usuário comum nessas rotas recebe **403**.
+- **Permissões por recurso**: somente o dono edita/exclui a sala; somente o autor (ou o dono da sala, ou o admin) exclui uma mensagem.
+- **Frontend**: telas de login e cadastro, estado de sessão no `localStorage`, rotas privadas (`PrivateRoute`/`AdminRoute`) e mensagens de erro e validação.
+
+| Recurso | Endpoints | Acesso |
+|---|---|---|
+| Usuários | `POST /api/auth/register`, `POST /api/auth/login`, `GET/DELETE /api/auth/me` | público (register/login), autenticado (me) |
+| Salas | `GET/POST /api/rooms`, `GET/PUT/DELETE /api/rooms/:id`, `POST /api/rooms/:id/join` | autenticado; editar/excluir só dono ou admin |
+| Mensagens | `GET/POST /api/rooms/:roomId/messages`, `DELETE /api/messages/:id` | autenticado; excluir só autor, dono da sala ou admin |
+| Favoritos | `GET/POST /api/favorites`, `DELETE /api/favorites/:itemType/:itemId` | autenticado |
+| Diretas | `GET/POST /api/directs/conversations`, `GET/POST /api/directs/conversations/:id/messages` | autenticado |
+| Administração | `/api/admin/users`, `/api/admin/rooms/:id`, `/api/admin/messages/:id`, `/api/admin/reports`, `/api/admin/feedbacks` | somente `admin` |
+
+A documentação completa e interativa de todos os endpoints está no Swagger (`/api-docs` com o backend rodando) e no Mintlify (`docs/`).
 
 ## Link do deploy
 

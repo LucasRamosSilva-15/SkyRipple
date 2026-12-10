@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const { sequelize, User, Room, RoomMember, Message, DirectConversation, DirectMessage } = require('../src/models');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_dev';
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 describe('Delta Sync (since) — Salas e Directs', () => {
   let tokenA;
