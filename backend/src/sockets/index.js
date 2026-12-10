@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const { corsOptions } = require('../config/cors');
 const socketAuthMiddleware = require('./socketAuth');
+const { isTokenRevoked } = require('../utils/security');
 const {
   globalOnlineUsers,
   roomPresence,
@@ -23,6 +24,18 @@ const initSockets = (server) => {
   io.use(socketAuthMiddleware);
 
   io.on('connection', (socket) => {
+    socket.use((_, next) => {
+      if (
+        (socket.user?.exp && socket.user.exp * 1000 <= Date.now()) ||
+        isTokenRevoked(socket.user)
+      ) {
+        socket.emit('auth_error', { error: 'Sessão expirada ou revogada.' });
+        socket.disconnect(true);
+        return next(new Error('Sessão expirada ou revogada'));
+      }
+      return next();
+    });
+
     handleUserConnect(io, socket);
 
     const sendOnlineSnapshot = () => {

@@ -186,6 +186,7 @@ router.post('/login', authLimiter, UsuarioController.login);
 router.post('/oauth-sync', authLimiter, UsuarioController.oauthSync);
 router.post('/oauth-code', authMiddleware, UsuarioController.oauthCode);
 router.post('/oauth-exchange', authLimiter, UsuarioController.oauthExchange);
+router.post('/logout', authMiddleware, UsuarioController.logout);
 
 /**
  * @swagger

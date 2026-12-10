@@ -179,7 +179,25 @@ class UserService {
   async updateStatus(id, status) {
     const user = await UserRepository.findById(id);
     if (!user) throw new Error('Usuário não encontrado.');
-    return await user.update({ status });
+    const updated = await user.update({ status });
+
+    const normalized = String(status || '').trim().toLowerCase();
+    if (normalized === 'banned' || normalized === 'suspended' || normalized === 'banido' || normalized === 'suspenso') {
+      revokeUserTokens(id);
+      if (global.io) {
+        global.io.in(`user_${id}`).disconnectSockets(true);
+      }
+      logSecurityEvent({
+        eventType: 'USER_STATUS_REVOKED',
+        level: 'SECURITY',
+        actor: { id: user.id, email: user.email },
+        action: 'update_status',
+        status: 'REVOKED',
+        details: { newStatus: status }
+      });
+    }
+
+    return updated;
   }
 
   async deleteUser(id) {

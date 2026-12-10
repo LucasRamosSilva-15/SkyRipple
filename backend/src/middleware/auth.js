@@ -19,6 +19,8 @@ module.exports = (req, res, next) => {
     req.userId = decoded.id;
     req.userEmail = decoded.email;
     req.userRole = decoded.role;
+    req.userJti = decoded.jti || null;
+    req.userExp = decoded.exp || null;
     if (decoded.role === 'admin') {
       req.admin = decoded;
     }

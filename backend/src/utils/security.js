@@ -23,16 +23,39 @@ const getJwtSecret = () => {
 const DUMMY_ARGON2_HASH = '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQxMjM0NTY3OA$9NN7P6MNgziJaIP/Hu2wSWLHaR67YsCkQXubuitkbE8';
 
 const revokedUsers = new Map();
-const revokedTokens = new Set();
+const revokedTokens = new Map();
+const REVOCATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const purgeExpiredRevocations = () => {
+  const now = Date.now();
+  for (const [jti, expMs] of revokedTokens.entries()) {
+    if (!expMs || expMs <= now) {
+      revokedTokens.delete(jti);
+    }
+  }
+  for (const [userId, revokedAtMs] of revokedUsers.entries()) {
+    if (now - revokedAtMs > REVOCATION_TTL_MS) {
+      revokedUsers.delete(userId);
+    }
+  }
+};
+
+const revocationCleanupTimer = setInterval(purgeExpiredRevocations, 15 * 60 * 1000);
+if (typeof revocationCleanupTimer.unref === 'function') {
+  revocationCleanupTimer.unref();
+}
 
 const revokeUserTokens = (userId) => {
   if (!userId) return;
   revokedUsers.set(String(userId), Date.now());
 };
 
-const revokeSingleToken = (jti) => {
+const revokeSingleToken = (jti, expMs = null) => {
   if (jti) {
-    revokedTokens.add(String(jti));
+    const expiry = typeof expMs === 'number' && Number.isFinite(expMs)
+      ? expMs
+      : Date.now() + REVOCATION_TTL_MS;
+    revokedTokens.set(String(jti), expiry);
   }
 };
 
@@ -46,8 +69,15 @@ const isTokenRevoked = (decodedToken) => {
       return true;
     }
   }
-  if (decodedToken.jti && revokedTokens.has(String(decodedToken.jti))) {
-    return true;
+  if (decodedToken.jti) {
+    const expMs = revokedTokens.get(String(decodedToken.jti));
+    if (expMs !== undefined) {
+      if (expMs <= Date.now()) {
+        revokedTokens.delete(String(decodedToken.jti));
+      } else {
+        return true;
+      }
+    }
   }
   return false;
 };
@@ -204,13 +234,26 @@ const safeTimingCompare = (a, b) => {
 
 const generateToken = (payload, options = {}) => {
   const secret = getJwtSecret();
-  return jwt.sign(payload, secret, {
+  const jti = payload?.jti || crypto.randomUUID();
+  return jwt.sign({ ...payload, jti }, secret, {
     algorithm: JWT_ALGORITHM,
     expiresIn: options.expiresIn || JWT_DEFAULT_EXPIRY,
     issuer: JWT_ISSUER,
     audience: JWT_AUDIENCE,
     ...options
   });
+};
+
+const validateStartupSecrets = () => {
+  if (process.env.NODE_ENV === 'production') {
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret || jwtSecret.length < 32) {
+      throw new Error('[CRITICAL_SECURITY] JWT_SECRET deve estar definido com pelo menos 32 caracteres em produção.');
+    }
+    if (!process.env.ADMIN_SECRET_KEY) {
+      console.warn('[SECURITY_WARNING] ADMIN_SECRET_KEY não configurado no ambiente de produção.');
+    }
+  }
 };
 
 const verifyToken = (token, options = {}) => {
@@ -301,6 +344,8 @@ module.exports = {
   revokeSingleToken,
   isTokenRevoked,
   clearRevocations,
+  purgeExpiredRevocations,
+  validateStartupSecrets,
   isAccountLocked,
   recordFailedLogin,
   resetFailedLogin,

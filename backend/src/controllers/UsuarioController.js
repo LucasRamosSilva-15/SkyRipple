@@ -1,4 +1,5 @@
 const UserService = require('../services/UserService');
+const { revokeSingleToken, revokeUserTokens } = require('../utils/security');
 const { handleError, toPublicUser } = require('./errorHandler');
 
 class UsuarioController {
@@ -104,6 +105,19 @@ class UsuarioController {
         supabaseAccessToken: result.supabaseAccessToken,
         supabaseRefreshToken: result.supabaseRefreshToken
       });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
+  async logout(req, res) {
+    try {
+      if (req.userJti) {
+        revokeSingleToken(req.userJti, req.userExp ? req.userExp * 1000 : null);
+      } else if (req.userId) {
+        revokeUserTokens(req.userId);
+      }
+      return res.status(200).json({ success: true, message: 'Sessão encerrada com sucesso.' });
     } catch (error) {
       return handleError(res, error);
     }
