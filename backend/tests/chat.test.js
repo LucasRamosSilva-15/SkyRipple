@@ -39,7 +39,7 @@ beforeAll(async () => {
 
   await new Promise((resolve) => {
     server.listen(3005, () => {
-      mockToken = jwt.sign({ id: 'test_user_id', name: 'Test User', displayName: 'Test User' }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '1h' });
+      mockToken = jwt.sign({ id: 'test_user_id', name: 'Test User', displayName: 'Test User' }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '1h', issuer: 'webchat:skyripple', audience: 'webchat:client' });
       resolve();
     });
   });

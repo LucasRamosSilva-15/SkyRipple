@@ -29,7 +29,7 @@ describe('Delta Sync (since) — Salas e Directs', () => {
       displayName: 'Delta B'
     });
 
-    tokenA = jwt.sign({ id: userA.id, email: userA.email }, JWT_SECRET, { expiresIn: '1h' });
+    tokenA = jwt.sign({ id: userA.id, email: userA.email }, JWT_SECRET, { expiresIn: '1h', issuer: 'webchat:skyripple', audience: 'webchat:client' });
 
     room = await Room.create({
       name: 'Sala Delta',

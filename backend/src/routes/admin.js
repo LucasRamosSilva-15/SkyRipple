@@ -1,5 +1,6 @@
 const express = require('express');
 const adminAuth = require('../middleware/adminAuth');
+const AdminController = require('../controllers/AdminController');
 const UsuarioController = require('../controllers/UsuarioController');
 const RoomController = require('../controllers/RoomController');
 const MessageController = require('../controllers/MessageController');
@@ -16,6 +17,8 @@ const router = express.Router();
  */
 
 router.use(adminAuth);
+
+router.post('/logout', AdminController.logout);
 
 /**
  * @swagger

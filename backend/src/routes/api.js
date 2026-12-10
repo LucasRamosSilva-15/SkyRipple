@@ -12,6 +12,7 @@ const directRoutes = require('./directRoutes');
 const notificationRoutes = require('./notificationRoutes');
 const StatsController = require('../controllers/StatsController');
 const authMiddleware = require('../middleware/auth');
+const adminAuth = require('../middleware/adminAuth');
 
 const router = express.Router();
 
@@ -65,6 +66,7 @@ router.use('/', messageRoutes);
  *       200:
  *         description: Estatísticas do sistema
  */
-router.get('/stats', authMiddleware, StatsController.getGlobalStats);
+router.get('/stats', adminAuth, StatsController.getGlobalStats);
+router.get('/stats/public', authMiddleware, StatsController.getPublicStats);
 
 module.exports = router;

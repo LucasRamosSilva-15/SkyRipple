@@ -42,7 +42,7 @@ describe('Auth Middleware Unit Tests', () => {
   });
 
   it('should call next() and set req.userId if token is valid', () => {
-    const validToken = jwt.sign({ id: 'user_123', name: 'Test' }, process.env.JWT_SECRET || 'fallback_secret');
+    const validToken = jwt.sign({ id: 'user_123', name: 'Test' }, process.env.JWT_SECRET || 'fallback_secret', { issuer: 'webchat:skyripple', audience: 'webchat:client' });
     mockReq.headers.authorization = `Bearer ${validToken}`;
     
     authMiddleware(mockReq, mockRes, mockNext);

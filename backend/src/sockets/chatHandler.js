@@ -121,7 +121,62 @@ const registerChatHandlers = (io, socket) => {
 
   socket.on('delete_message', async ({ room, messageId }) => {
     if (!room || !messageId) return;
+    const actorId = socket.user?.id ? String(socket.user.id) : null;
+    const isAdmin = socket.user?.role === 'admin';
+    if (!actorId && !isAdmin) {
+      socket.emit('message_error', { error: 'Usuário não autenticado.' });
+      return;
+    }
+
     try {
+      let existingOwnerId = null;
+      let found = false;
+
+      if (Message && Message.findByPk) {
+        const seqMsg = await Message.findByPk(messageId);
+        if (seqMsg) {
+          found = true;
+          existingOwnerId = seqMsg.user_id != null ? String(seqMsg.user_id) : null;
+        }
+      }
+
+      if (!found) {
+        try {
+          const { DirectMessage } = require('../models');
+          if (DirectMessage && DirectMessage.findByPk) {
+            const dmMsg = await DirectMessage.findByPk(messageId);
+            if (dmMsg) {
+              found = true;
+              existingOwnerId = dmMsg.sender_id != null ? String(dmMsg.sender_id) : null;
+            }
+          }
+        } catch {}
+      }
+
+      if (!found) {
+        try {
+          const { data: sbMsg } = await supabase
+            .from('messages')
+            .select('id, user_id')
+            .eq('id', messageId)
+            .single();
+          if (sbMsg) {
+            found = true;
+            existingOwnerId = sbMsg.user_id != null ? String(sbMsg.user_id) : null;
+          }
+        } catch {}
+      }
+
+      if (!found) {
+        socket.emit('message_error', { error: 'Mensagem não encontrada.' });
+        return;
+      }
+
+      if (!isAdmin && (!existingOwnerId || existingOwnerId !== actorId)) {
+        socket.emit('message_error', { error: 'Sem permissão para excluir esta mensagem.' });
+        return;
+      }
+
       try {
         await supabase
           .from('messages')
@@ -145,18 +200,61 @@ const registerChatHandlers = (io, socket) => {
       io.to(room).emit('message_deleted', { messageId });
     } catch (err) {
       console.error('Falha ao apagar mensagem via WebSocket:', err);
+      socket.emit('message_error', { error: 'Falha ao excluir mensagem.' });
     }
   });
 
-  socket.on('edit_message', async ({ room, messageId, message, time }) => {
+  socket.on('edit_message', async ({ room, messageId, message }) => {
     if (!room || !messageId) return;
+    const actorId = socket.user?.id ? String(socket.user.id) : null;
+    const isAdmin = socket.user?.role === 'admin';
+    if (!actorId && !isAdmin) {
+      socket.emit('message_error', { error: 'Usuário não autenticado.' });
+      return;
+    }
+
     try {
+      let existingOwnerId = null;
+      let found = false;
+
+      if (Message && Message.findByPk) {
+        const seqMsg = await Message.findByPk(messageId);
+        if (seqMsg) {
+          found = true;
+          existingOwnerId = seqMsg.user_id != null ? String(seqMsg.user_id) : null;
+        }
+      }
+
+      if (!found) {
+        try {
+          const { data: sbMsg } = await supabase
+            .from('messages')
+            .select('id, user_id')
+            .eq('id', messageId)
+            .single();
+          if (sbMsg) {
+            found = true;
+            existingOwnerId = sbMsg.user_id != null ? String(sbMsg.user_id) : null;
+          }
+        } catch {}
+      }
+
+      if (!found) {
+        socket.emit('message_error', { error: 'Mensagem não encontrada.' });
+        return;
+      }
+
+      if (!isAdmin && (!existingOwnerId || existingOwnerId !== actorId)) {
+        socket.emit('message_error', { error: 'Sem permissão para editar esta mensagem.' });
+        return;
+      }
+
       const { error } = await supabase
         .from('messages')
         .update({ content: message })
         .eq('id', messageId);
 
-      if (error) {
+      if (error && !Message) {
         console.error('Erro ao editar mensagem:', error);
         return;
       }
@@ -170,6 +268,7 @@ const registerChatHandlers = (io, socket) => {
       io.to(room).emit('message_edited', { messageId, message });
     } catch (err) {
       console.error('Falha ao editar mensagem via WebSocket:', err);
+      socket.emit('message_error', { error: 'Falha ao editar mensagem.' });
     }
   });
 

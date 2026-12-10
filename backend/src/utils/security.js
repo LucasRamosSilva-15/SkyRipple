@@ -117,6 +117,41 @@ const clearAccountLockouts = () => {
   failedLoginAttempts.clear();
 };
 
+const MAX_ADMIN_FAILED_ATTEMPTS = 10;
+const ADMIN_LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+let adminFailedState = { count: 0, lockedUntil: null, lastAttempt: 0 };
+
+const isAdminLocked = () => {
+  const now = Date.now();
+  if (adminFailedState.lockedUntil && adminFailedState.lockedUntil > now) {
+    const remainingMinutes = Math.ceil((adminFailedState.lockedUntil - now) / 60000);
+    return { isLocked: true, remainingMinutes };
+  }
+  if (adminFailedState.lockedUntil && adminFailedState.lockedUntil <= now) {
+    adminFailedState = { count: 0, lockedUntil: null, lastAttempt: 0 };
+  }
+  return { isLocked: false, remainingMinutes: 0 };
+};
+
+const recordAdminFailedLogin = () => {
+  const now = Date.now();
+  if (now - adminFailedState.lastAttempt > ADMIN_LOCKOUT_WINDOW_MS) {
+    adminFailedState.count = 0;
+  }
+  adminFailedState.count += 1;
+  adminFailedState.lastAttempt = now;
+
+  if (adminFailedState.count >= MAX_ADMIN_FAILED_ATTEMPTS) {
+    adminFailedState.lockedUntil = now + ADMIN_LOCKOUT_WINDOW_MS;
+    return { isLocked: true, remainingMinutes: Math.ceil(ADMIN_LOCKOUT_WINDOW_MS / 60000) };
+  }
+  return { isLocked: false, remainingMinutes: 0 };
+};
+
+const resetAdminFailedLogin = () => {
+  adminFailedState = { count: 0, lockedUntil: null, lastAttempt: 0 };
+};
+
 const hashPassword = async (plainPassword) => {
   return await argon2.hash(plainPassword, {
     type: argon2.argon2id,
@@ -182,6 +217,8 @@ const verifyToken = (token, options = {}) => {
   const secret = getJwtSecret();
   const decoded = jwt.verify(token, secret, {
     algorithms: [JWT_ALGORITHM],
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
     ...options
   });
 
@@ -193,8 +230,9 @@ const verifyToken = (token, options = {}) => {
 };
 
 const generateAdminToken = (payload = {}, options = {}) => {
+  const jti = payload.jti || crypto.randomUUID();
   return generateToken(
-    { id: 'admin-system', role: 'admin', ...payload },
+    { id: 'admin-system', role: 'admin', jti, ...payload },
     { expiresIn: ADMIN_TOKEN_EXPIRY, ...options }
   );
 };
@@ -267,5 +305,8 @@ module.exports = {
   recordFailedLogin,
   resetFailedLogin,
   clearAccountLockouts,
+  isAdminLocked,
+  recordAdminFailedLogin,
+  resetAdminFailedLogin,
   getJwtSecret
 };
