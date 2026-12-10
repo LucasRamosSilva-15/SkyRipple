@@ -1,0 +1,3149 @@
+[
+  {
+    "description": "  Para usar o chat com segurança\n  Como visitante ou usuário cadastrado\n  Quero me cadastrar, entrar com e-mail e senha e receber um token JWT",
+    "elements": [
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;cadastro-realizado-com-sucesso",
+        "keyword": "Cenário",
+        "line": 7,
+        "name": "Cadastro realizado com sucesso",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 21177021
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 242856282
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 8,
+            "name": "eu me cadastrar com nome \"Ana\" e e-mail \"ana@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:6"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 174216
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 9,
+            "name": "o sistema deve responder com status HTTP 201",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 91476
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 10,
+            "name": "a resposta deve conter um token JWT",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:41"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 43953
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 11,
+            "name": "a resposta não deve expor a senha do usuário",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:51"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;cadastro-com-e-mail-já-utilizado",
+        "keyword": "Cenário",
+        "line": 13,
+        "name": "Cadastro com e-mail já utilizado",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 15554821
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 235247074
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 14,
+            "name": "que existe um usuário cadastrado com e-mail \"ana@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:16"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4190679
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 15,
+            "name": "eu me cadastrar com nome \"Outra Ana\" e e-mail \"ana@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:6"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 234163
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 16,
+            "name": "o sistema deve responder com status HTTP 409",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;cadastro-com-senha-fraca",
+        "keyword": "Cenário",
+        "line": 18,
+        "name": "Cadastro com senha fraca",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 18749418
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2235274
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 19,
+            "name": "eu me cadastrar com nome \"Beto\" e e-mail \"beto@teste.com\" e senha \"123\"",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:6"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 67299
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 20,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;cadastro-sem-informar-o-e-mail",
+        "keyword": "Cenário",
+        "line": 22,
+        "name": "Cadastro sem informar o e-mail",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 13077205
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2359672
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 23,
+            "name": "eu enviar o cadastro sem e-mail",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:10"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 60392
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 24,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;login-realizado-com-sucesso",
+        "keyword": "Cenário",
+        "line": 26,
+        "name": "Login realizado com sucesso",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11605594
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 232834868
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 27,
+            "name": "que existe um usuário cadastrado com e-mail \"ana@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:16"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 114921325
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 28,
+            "name": "o usuário informar suas credenciais válidas",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:15"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 94999
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 29,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 18782
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 30,
+            "name": "a resposta deve conter um token JWT",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:41"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;login-com-senha-incorreta",
+        "keyword": "Cenário",
+        "line": 32,
+        "name": "Login com senha incorreta",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11577079
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 219299956
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 33,
+            "name": "que existe um usuário cadastrado com e-mail \"ana@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:16"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 115269493
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 34,
+            "name": "o usuário informar uma senha incorreta",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:19"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 259634
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 35,
+            "name": "o sistema deve retornar erro de autenticação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:63"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 166799
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 36,
+            "name": "a resposta não deve conter um token JWT",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:47"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;login-com-e-mail-não-cadastrado",
+        "keyword": "Cenário",
+        "line": 38,
+        "name": "Login com e-mail não cadastrado",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 15307673
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 108942840
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 39,
+            "name": "eu fizer login com e-mail \"ninguem@teste.com\" e senha \"Senha@12345\"",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:23"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 74730
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 40,
+            "name": "o sistema deve retornar erro de autenticação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:63"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;login-sem-informar-os-campos-obrigatórios",
+        "keyword": "Cenário",
+        "line": 42,
+        "name": "Login sem informar os campos obrigatórios",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11254797
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2522914
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 43,
+            "name": "eu fizer login sem informar e-mail e senha",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:27"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 75483
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 44,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;consultar-o-próprio-perfil-estando-autenticado",
+        "keyword": "Cenário",
+        "line": 46,
+        "name": "Consultar o próprio perfil estando autenticado",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12400378
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 219213254
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 47,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4429013
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 48,
+            "name": "eu consultar o meu perfil",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:32"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 73078
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 49,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 54686
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 50,
+            "name": "o perfil retornado deve ser de \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:56"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;acesso-a-uma-rota-protegida-sem-autenticação",
+        "keyword": "Cenário",
+        "line": 52,
+        "name": "Acesso a uma rota protegida sem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11233471
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 84576
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 53,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1984450
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 54,
+            "name": "tentar acessar uma rota protegida",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:39"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 92636
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 55,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;acesso-a-uma-rota-protegida-com-token-inválido",
+        "keyword": "Cenário",
+        "line": 57,
+        "name": "Acesso a uma rota protegida com token inválido",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12535697
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 82485
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 58,
+            "name": "que o usuário apresenta um token inválido",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:34"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1849308
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 59,
+            "name": "tentar acessar uma rota protegida",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:39"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 58739
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 60,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;rotas-protegidas-exigem-autenticação",
+        "keyword": "Esquema do Cenário",
+        "line": 69,
+        "name": "Rotas protegidas exigem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11995494
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 46475
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 63,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1734934
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 64,
+            "name": "eu fizer uma requisição GET para \"/api/rooms\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 65238
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 65,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;rotas-protegidas-exigem-autenticação",
+        "keyword": "Esquema do Cenário",
+        "line": 70,
+        "name": "Rotas protegidas exigem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9493199
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 75225
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 63,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1610273
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 64,
+            "name": "eu fizer uma requisição GET para \"/api/favorites\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 50115
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 65,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;rotas-protegidas-exigem-autenticação",
+        "keyword": "Esquema do Cenário",
+        "line": 71,
+        "name": "Rotas protegidas exigem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9553883
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 46446
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 63,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1615445
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 64,
+            "name": "eu fizer uma requisição GET para \"/api/notifications\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 48882
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 65,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;rotas-protegidas-exigem-autenticação",
+        "keyword": "Esquema do Cenário",
+        "line": 72,
+        "name": "Rotas protegidas exigem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11638257
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 50473
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 63,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1778898
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 64,
+            "name": "eu fizer uma requisição GET para \"/api/directs/conversations\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 50266
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 65,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;rotas-protegidas-exigem-autenticação",
+        "keyword": "Esquema do Cenário",
+        "line": 73,
+        "name": "Rotas protegidas exigem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 15108914
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 64152
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 63,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2074980
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 64,
+            "name": "eu fizer uma requisição GET para \"/api/auth/me\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 60692
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 65,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "autenticação-de-usuários;excluir-o-próprio-perfil-impede-novos-logins",
+        "keyword": "Cenário",
+        "line": 75,
+        "name": "Excluir o próprio perfil impede novos logins",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11724829
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 220548287
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 76,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4555472
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 77,
+            "name": "eu excluir o meu perfil",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:36"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 64354
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 78,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 107413656
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 79,
+            "name": "o usuário \"Ana\" não deve conseguir mais fazer login",
+            "match": {
+              "location": "features/step_definitions/autenticacao.steps.js:60"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "autenticação-de-usuários",
+    "line": 2,
+    "keyword": "Funcionalidade",
+    "name": "Autenticação de usuários",
+    "tags": [],
+    "uri": "features/autenticacao.feature"
+  },
+  {
+    "description": "  Para proteger os dados do sistema\n  Como plataforma\n  Quero que cada papel execute somente as operações permitidas",
+    "elements": [
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;dono-da-sala-pode-excluí-la",
+        "keyword": "Cenário",
+        "line": 7,
+        "name": "Dono da sala pode excluí-la",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10821475
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 208623892
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 8,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 6759233
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 9,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9854632
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 10,
+            "name": "eu excluir a sala \"Sala da Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:50"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 85121
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 11,
+            "name": "o sistema deve permitir a operação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:56"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;usuário-comum-não-pode-excluir-a-sala-de-outra-pessoa",
+        "keyword": "Cenário",
+        "line": 13,
+        "name": "Usuário comum não pode excluir a sala de outra pessoa",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9431578
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 212564012
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 14,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 204742778
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 15,
+            "name": "que estou autenticado como usuário \"Beto\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3974220
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 16,
+            "name": "eu excluir a sala \"Sala da Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:50"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 54207
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 17,
+            "name": "o sistema deve responder com status HTTP 403",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3593065
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 18,
+            "name": "a sala \"Sala da Ana\" ainda deve existir",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:80"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;usuário-comum-não-pode-editar-a-sala-de-outra-pessoa",
+        "keyword": "Cenário",
+        "line": 20,
+        "name": "Usuário comum não pode editar a sala de outra pessoa",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10979409
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 228775359
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 21,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 215717857
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 22,
+            "name": "que estou autenticado como usuário \"Beto\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 5629960
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 23,
+            "name": "eu renomear a sala \"Sala da Ana\" para \"Invadida\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:46"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 64426
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 24,
+            "name": "o sistema deve responder com status HTTP 403",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;usuário-comum-não-pode-excluir-a-mensagem-de-outra-pessoa",
+        "keyword": "Cenário",
+        "line": 26,
+        "name": "Usuário comum não pode excluir a mensagem de outra pessoa",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 13891830
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 230207237
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 27,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3639016
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 28,
+            "name": "que \"Ana\" enviou a mensagem \"Mensagem da Ana\" na sala \"Sala da Ana\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:24"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 230137764
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 29,
+            "name": "que estou autenticado como usuário \"Beto\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4350427
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 30,
+            "name": "eu excluir a mensagem \"Mensagem da Ana\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:52"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 66289
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 31,
+            "name": "o sistema deve responder com status HTTP 403",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;rota-administrativa-sem-autenticação",
+        "keyword": "Cenário",
+        "line": 33,
+        "name": "Rota administrativa sem autenticação",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12737745
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 44061
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 34,
+            "name": "que o usuário não está autenticado",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:30"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1845666
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 35,
+            "name": "eu fizer uma requisição GET para \"/api/admin/users\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 52314
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 36,
+            "name": "o sistema deve responder com status HTTP 401",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;usuário-comum-não-acessa-rotas-administrativas",
+        "keyword": "Cenário",
+        "line": 38,
+        "name": "Usuário comum não acessa rotas administrativas",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9670094
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 239955649
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 39,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4224901
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 40,
+            "name": "eu fizer uma requisição GET para \"/api/admin/users\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 74359
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 41,
+            "name": "o sistema deve responder com status HTTP 403",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;login-de-administrador-com-senha-incorreta",
+        "keyword": "Cenário",
+        "line": 43,
+        "name": "Login de administrador com senha incorreta",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12767687
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2625568
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 44,
+            "name": "eu tentar entrar como administrador com a senha \"errada\"",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:51"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 51331
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 45,
+            "name": "o sistema deve retornar erro de autenticação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:63"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;administrador-acessa-rotas-administrativas",
+        "keyword": "Cenário",
+        "line": 47,
+        "name": "Administrador acessa rotas administrativas",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10498018
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2208494
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 48,
+            "name": "que estou autenticado como administrador",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:45"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2575007
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 49,
+            "name": "eu fizer uma requisição GET para \"/api/admin/users\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:43"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 45416
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 50,
+            "name": "o sistema deve permitir a operação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:56"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;administrador-pode-excluir-a-sala-de-qualquer-usuário",
+        "keyword": "Cenário",
+        "line": 52,
+        "name": "Administrador pode excluir a sala de qualquer usuário",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11654037
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 240745017
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 53,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1975741
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 54,
+            "name": "que estou autenticado como administrador",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:45"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 5714296
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 55,
+            "name": "eu excluir a sala \"Sala da Ana\" como administrador",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:54"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 56891
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 56,
+            "name": "o sistema deve permitir a operação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:56"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2799932
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 57,
+            "name": "a sala \"Sala da Ana\" não deve mais existir",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:76"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "controle-de-acesso-e-permissões;administrador-pode-excluir-a-mensagem-de-qualquer-usuário",
+        "keyword": "Cenário",
+        "line": 59,
+        "name": "Administrador pode excluir a mensagem de qualquer usuário",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10799723
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 238603100
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 60,
+            "name": "que existe a sala \"Sala da Ana\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2488135
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 61,
+            "name": "que \"Ana\" enviou a mensagem \"Mensagem da Ana\" na sala \"Sala da Ana\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:24"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1585321
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 62,
+            "name": "que estou autenticado como administrador",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:45"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3057402
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 63,
+            "name": "eu excluir a mensagem \"Mensagem da Ana\" como administrador",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:56"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 33336
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 64,
+            "name": "o sistema deve permitir a operação",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:56"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "controle-de-acesso-e-permissões",
+    "line": 2,
+    "keyword": "Funcionalidade",
+    "name": "Controle de acesso e permissões",
+    "tags": [],
+    "uri": "features/controle_acesso.feature"
+  },
+  {
+    "description": "  Como usuário autenticado\n  Quero marcar salas como favoritas, listá-las e removê-las",
+    "elements": [
+      {
+        "description": "",
+        "id": "favoritos-(crud);favoritar-uma-sala",
+        "keyword": "Cenário",
+        "line": 10,
+        "name": "Favoritar uma sala",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10061809
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 210028286
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 5046964
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3503416
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 11,
+            "name": "eu favoritar a sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:16"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 54260
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 12,
+            "name": "o sistema deve responder com status HTTP 201",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3933415
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 13,
+            "name": "a sala \"Geral\" deve aparecer nos meus favoritos",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:28"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "favoritos-(crud);remover-um-favorito",
+        "keyword": "Cenário",
+        "line": 15,
+        "name": "Remover um favorito",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12132547
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 211174536
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4538969
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 7670930
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 16,
+            "name": "que favoritei a sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:11"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2157136
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 17,
+            "name": "eu remover a sala \"Geral\" dos favoritos",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:20"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 43391
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 18,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1913787
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 19,
+            "name": "a sala \"Geral\" não deve aparecer nos meus favoritos",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:33"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "favoritos-(crud);favoritos-são-privados-de-cada-usuário",
+        "keyword": "Cenário",
+        "line": 21,
+        "name": "Favoritos são privados de cada usuário",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10560389
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 207192243
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4906482
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2572439
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 22,
+            "name": "que favoritei a sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:11"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 198368590
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 23,
+            "name": "que existe outro usuário \"Beto\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:26"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4018524
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 24,
+            "name": "\"Beto\" listar os seus favoritos",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:24"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 527686
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 25,
+            "name": "a lista de favoritos de \"Beto\" deve estar vazia",
+            "match": {
+              "location": "features/step_definitions/favoritos_admin.steps.js:38"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "favoritos-(crud)",
+    "line": 2,
+    "keyword": "Funcionalidade",
+    "name": "Favoritos (CRUD)",
+    "tags": [],
+    "uri": "features/favoritos.feature"
+  },
+  {
+    "description": "  Como usuário autenticado\n  Quero enviar, listar e excluir mensagens de uma sala",
+    "elements": [
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;enviar-uma-mensagem",
+        "keyword": "Cenário",
+        "line": 10,
+        "name": "Enviar uma mensagem",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9809347
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 197494499
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4387745
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3014218
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 11,
+            "name": "eu enviar a mensagem \"Olá, pessoal!\" na sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:40"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 43972
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 12,
+            "name": "o sistema deve responder com status HTTP 201",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4117569
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 13,
+            "name": "o histórico da sala \"Geral\" deve conter a mensagem \"Olá, pessoal!\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:73"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;enviar-uma-mensagem-vazia",
+        "keyword": "Cenário",
+        "line": 15,
+        "name": "Enviar uma mensagem vazia",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9641996
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 184719430
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4145483
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1520343
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 16,
+            "name": "eu enviar a mensagem \"\" na sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:40"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 91375
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 17,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;enviar-uma-mensagem-acima-do-limite-de-caracteres",
+        "keyword": "Cenário",
+        "line": 19,
+        "name": "Enviar uma mensagem acima do limite de caracteres",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11652732
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 190495496
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4198481
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 1700066
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 20,
+            "name": "eu enviar uma mensagem com 1001 caracteres na sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:44"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 46999
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 21,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;excluir-a-própria-mensagem",
+        "keyword": "Cenário",
+        "line": 23,
+        "name": "Excluir a própria mensagem",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 10378101
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 188580492
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4068817
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3236138
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 24,
+            "name": "que enviei a mensagem \"Apagar depois\" na sala \"Geral\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:18"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2764173
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 25,
+            "name": "eu excluir essa mensagem",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 39385
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 26,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3579106
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 27,
+            "name": "o histórico da sala \"Geral\" não deve conter a mensagem \"Apagar depois\"",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:78"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;histórico-paginado-por-cursor",
+        "keyword": "Cenário",
+        "line": 29,
+        "name": "Histórico paginado por cursor",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 13737018
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 207461704
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4178175
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 48140959
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 30,
+            "name": "que a sala \"Geral\" possui 7 mensagens",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:32"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4761128
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 31,
+            "name": "eu pedir o histórico da sala \"Geral\" com limite 3",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:60"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 53544
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 32,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 145762
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 33,
+            "name": "devem ser retornadas 3 mensagens em ordem cronológica",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:83"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 21940
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 34,
+            "name": "o histórico deve indicar que existem mensagens anteriores",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:90"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3672264
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 35,
+            "name": "eu pedir a página anterior usando o cursor retornado",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:66"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 51279
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 36,
+            "name": "devem ser retornadas 3 mensagens em ordem cronológica",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:83"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 63087
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 37,
+            "name": "nenhuma mensagem deve se repetir entre as páginas",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:100"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "mensagens-e-histórico-das-salas;limite-do-histórico-é-saneado",
+        "keyword": "Cenário",
+        "line": 39,
+        "name": "Limite do histórico é saneado",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 8917425
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 191462943
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 6306418
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 8,
+            "name": "que existe a sala \"Geral\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 59705450
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 40,
+            "name": "que a sala \"Geral\" possui 7 mensagens",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:32"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4989646
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 41,
+            "name": "eu pedir o histórico da sala \"Geral\" com limite 9999",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:60"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 66087
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 42,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 50492
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 43,
+            "name": "devem ser retornadas 7 mensagens em ordem cronológica",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:83"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 96115
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 44,
+            "name": "o histórico deve indicar que não existem mensagens anteriores",
+            "match": {
+              "location": "features/step_definitions/mensagens.steps.js:95"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "mensagens-e-histórico-das-salas",
+    "line": 2,
+    "keyword": "Funcionalidade",
+    "name": "Mensagens e histórico das salas",
+    "tags": [],
+    "uri": "features/mensagens.feature"
+  },
+  {
+    "description": "  Como usuário autenticado\n  Quero criar, consultar, editar e excluir salas de chat",
+    "elements": [
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);criar-uma-sala",
+        "keyword": "Cenário",
+        "line": 9,
+        "name": "Criar uma sala",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 11201897
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 221740517
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4931145
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 10,
+            "name": "eu criar a sala \"Estudos de Redes\" com descrição \"Dúvidas da disciplina\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:26"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 64613
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 11,
+            "name": "o sistema deve responder com status HTTP 201",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 86158
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 12,
+            "name": "a sala retornada deve se chamar \"Estudos de Redes\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:58"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);criar-uma-sala-sem-nome",
+        "keyword": "Cenário",
+        "line": 14,
+        "name": "Criar uma sala sem nome",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 17067113
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 213350844
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2285969
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 15,
+            "name": "eu criar a sala \"\" com descrição \"sem nome\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:26"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 87663
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 16,
+            "name": "o sistema deve responder com status HTTP 400",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);listar-as-salas-existentes",
+        "keyword": "Cenário",
+        "line": 18,
+        "name": "Listar as salas existentes",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12170288
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 196093707
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4515561
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 19,
+            "name": "que existe a sala \"Sala A\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4796413
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 20,
+            "name": "que existe a sala \"Sala B\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3436267
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 21,
+            "name": "eu listar as salas",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:34"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 110249
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 22,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 126924
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 23,
+            "name": "a lista deve conter as salas \"Sala A\" e \"Sala B\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:63"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);consultar-uma-sala-pelo-identificador",
+        "keyword": "Cenário",
+        "line": 25,
+        "name": "Consultar uma sala pelo identificador",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 18133762
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 214376892
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4906749
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 26,
+            "name": "que existe a sala \"Sala A\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3770878
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 27,
+            "name": "eu consultar a sala \"Sala A\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:38"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 57851
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 28,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 26426
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 29,
+            "name": "a sala retornada deve se chamar \"Sala A\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:58"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);consultar-uma-sala-inexistente",
+        "keyword": "Cenário",
+        "line": 31,
+        "name": "Consultar uma sala inexistente",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 12684782
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 190532298
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 3395920
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 32,
+            "name": "eu consultar uma sala inexistente",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:42"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 61563
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 33,
+            "name": "o sistema deve responder com status HTTP 404",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);editar-uma-sala-sendo-o-dono",
+        "keyword": "Cenário",
+        "line": 35,
+        "name": "Editar uma sala sendo o dono",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 14792309
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 196853138
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4262641
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 36,
+            "name": "que existe a sala \"Sala A\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 7555524
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 37,
+            "name": "eu renomear a sala \"Sala A\" para \"Sala Atualizada\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:46"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 57037
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 38,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 26485
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 39,
+            "name": "a sala retornada deve se chamar \"Sala Atualizada\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:58"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      },
+      {
+        "description": "",
+        "id": "gerenciamento-de-salas-(crud);excluir-uma-sala-sendo-o-dono",
+        "keyword": "Cenário",
+        "line": 41,
+        "name": "Excluir uma sala sendo o dono",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 9583747
+            },
+            "keyword": "Before",
+            "hidden": true
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 201891373
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 7,
+            "name": "que estou autenticado como usuário \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:21"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 4824407
+            },
+            "arguments": [],
+            "keyword": "Dado ",
+            "line": 42,
+            "name": "que existe a sala \"Sala A\" criada por \"Ana\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:22"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 8905098
+            },
+            "arguments": [],
+            "keyword": "Quando ",
+            "line": 43,
+            "name": "eu excluir a sala \"Sala A\"",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:50"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 56822
+            },
+            "arguments": [],
+            "keyword": "Então ",
+            "line": 44,
+            "name": "o sistema deve responder com status HTTP 200",
+            "match": {
+              "location": "features/step_definitions/comuns.steps.js:48"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2553837
+            },
+            "arguments": [],
+            "keyword": "E ",
+            "line": 45,
+            "name": "a sala \"Sala A\" não deve mais existir",
+            "match": {
+              "location": "features/step_definitions/salas.steps.js:76"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "gerenciamento-de-salas-(crud)",
+    "line": 2,
+    "keyword": "Funcionalidade",
+    "name": "Gerenciamento de salas (CRUD)",
+    "tags": [],
+    "uri": "features/salas.feature"
+  }
+]
